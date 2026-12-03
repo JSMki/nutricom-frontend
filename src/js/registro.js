@@ -68,7 +68,7 @@ formulario.addEventListener('submit', async evento => {
     try {
         const datos = Object.fromEntries(new FormData(formulario));
         await registrarCuenta({ ...datos, tipoCuenta: tipoCuentaActual });
-        mostrarFeedback('Tu registro se guardó correctamente en este navegador.');
+        mostrarFeedback('Tu cuenta se registró correctamente en el servidor.');
         formulario.reset();
         seleccionarTipoCuenta(tipoCuentaActual);
     } catch (error) {

@@ -33,18 +33,20 @@
         <!-- Las 3 píldoras de estadísticas exactas de la imagen -->
         <section class="usuarios-page__summary" aria-label="Resumen de usuarios">
             <div class="usuarios-page__summary-item">
-                <strong id="pill-total">5</strong>
+                <strong id="pill-total">0</strong>
                 <span>usuarios totales</span>
             </div>
             <div class="usuarios-page__summary-item">
-                <strong id="pill-activos">4</strong>
+                <strong id="pill-activos">0</strong>
                 <span>activos</span>
             </div>
             <div class="usuarios-page__summary-item">
-                <strong id="pill-integrantes">20</strong>
-                <span>integrantes beneficiados</span>
+                <strong id="pill-administradores">0</strong>
+                <span>administradores</span>
             </div>
         </section>
+
+        <p id="usuarios-error" role="alert" hidden></p>
 
         <!-- Tarjeta principal con buscador, filtros y tabla -->
         <section class="usuarios-page__directory" aria-label="Directorio de usuarios y beneficiarios">
@@ -55,13 +57,12 @@
                 </div>
 
                 <div class="usuarios-page__filters">
-                    <select id="select-colonia" class="usuarios-page__filter" aria-label="Filtrar por colonia">
-                        <option value="todas">Todas las colonias</option>
-                        <option value="San Miguel">San Miguel</option>
-                        <option value="Las Flores">Las Flores</option>
-                        <option value="El Rosario">El Rosario</option>
-                        <option value="La Esperanza">La Esperanza</option>
-                        <option value="Centro">Centro</option>
+                    <select id="select-rol" class="usuarios-page__filter" aria-label="Filtrar por rol">
+                        <option value="todos">Todos los roles</option>
+                        <option value="admin">Administrador</option>
+                        <option value="comercio">Comercio</option>
+                        <option value="beneficiario">Beneficiario</option>
+                        <option value="organizacion">Organización</option>
                     </select>
 
                     <select id="select-estado" class="usuarios-page__filter" aria-label="Filtrar por estado">
@@ -76,10 +77,9 @@
                 <table class="usuarios-page__table">
                     <thead>
                         <tr>
-                            <th>USUARIO</th>
-                            <th>NOMBRE COMPLETO</th>
-                            <th>FAMILIA</th>
-                            <th>COLONIA</th>
+                            <th>USUARIO Y CORREO</th>
+                            <th>TELÉFONO</th>
+                            <th>ROL</th>
                             <th>ESTADO</th>
                             <th class="usuarios-page__table-heading usuarios-page__table-heading--actions">ACCIONES</th>
                         </tr>
@@ -101,42 +101,34 @@
         </section>
     </main>
 
-    <!-- MODAL 1: AGREGAR USUARIO (POST /api/usuarios) -->
+    <!-- Modal de alta y edición de usuarios -->
     <div class="usuarios-modal" id="modal-usuario" hidden>
         <div class="usuarios-modal__card" role="dialog" aria-modal="true" aria-labelledby="titulo-modal-user">
             <div class="usuarios-modal__header">
                 <h2 id="titulo-modal-user">Agregar nuevo usuario</h2>
                 <button type="button" class="usuarios-modal__close" id="btn-cerrar-user" aria-label="Cerrar">&times;</button>
             </div>
-            <form id="form-usuario" class="usuarios-modal__form">
+            <p class="usuarios-modal__feedback" id="usuario-form-feedback" role="alert" aria-live="polite" hidden></p>
+            <form id="form-usuario" class="usuarios-modal__form" novalidate>
                 <div class="usuarios-modal__form-row">
                     <div class="usuarios-modal__field">
-                        <label for="u-username">Usuario</label>
-                        <input type="text" id="u-username" placeholder="ej. mlopez" required>
+                        <label for="u-username">Nombre de usuario</label>
+                        <input type="text" id="u-username" autocomplete="username" required>
                     </div>
                     <div class="usuarios-modal__field">
-                        <label for="u-integrantes">Integrantes familia</label>
-                        <input type="number" id="u-integrantes" min="1" max="20" value="4" required>
+                        <label for="u-correo">Correo electrónico</label>
+                        <input type="email" id="u-correo" autocomplete="email" required>
                     </div>
                 </div>
                 <div class="usuarios-modal__field">
-                    <label for="u-nombre">Nombre completo</label>
-                    <input type="text" id="u-nombre" placeholder="Ej. María López García" required>
-                </div>
-                <div class="usuarios-modal__field">
-                    <label for="u-correo">Correo electrónico</label>
-                    <input type="email" id="u-correo" placeholder="maria.lopez@email.com" required>
+                    <label for="u-password">Contraseña (requerida para guardar)</label>
+                    <input type="password" id="u-password" autocomplete="new-password" required>
+                    <small>Al editar, escribe la contraseña que se guardará para esta cuenta.</small>
                 </div>
                 <div class="usuarios-modal__form-row">
                     <div class="usuarios-modal__field">
-                        <label for="u-colonia">Colonia</label>
-                        <select id="u-colonia">
-                            <option value="San Miguel">San Miguel</option>
-                            <option value="Las Flores">Las Flores</option>
-                            <option value="El Rosario">El Rosario</option>
-                            <option value="La Esperanza">La Esperanza</option>
-                            <option value="Centro">Centro</option>
-                        </select>
+                        <label for="u-telefono">Teléfono</label>
+                        <input type="tel" id="u-telefono" autocomplete="tel" required>
                     </div>
                     <div class="usuarios-modal__field">
                         <label for="u-estado">Estado</label>
@@ -146,9 +138,18 @@
                         </select>
                     </div>
                 </div>
+                <div class="usuarios-modal__field">
+                    <label for="u-rol">Rol</label>
+                    <select id="u-rol" required>
+                        <option value="admin">Administrador</option>
+                        <option value="comercio">Comercio</option>
+                        <option value="beneficiario">Beneficiario</option>
+                        <option value="organizacion">Organización</option>
+                    </select>
+                </div>
                 <div class="usuarios-modal__actions">
                     <button type="button" class="usuarios-modal__cancel-button" id="btn-cancel-user">Cancelar</button>
-                    <button type="submit" class="home-action home-action--primary">Guardar usuario</button>
+                    <button type="submit" id="btn-guardar-usuario" class="home-action home-action--primary">Crear usuario</button>
                 </div>
             </form>
         </div>

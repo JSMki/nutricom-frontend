@@ -19,24 +19,25 @@ formulario.addEventListener('submit', async evento => {
 
     try {
         const datos = Object.fromEntries(new FormData(formulario));
-        const respuesta = await api.post('/api/auth/login', datos);
+        const respuesta = await api.post('/api/auth/login', datos, null);
+        const sesion = respuesta?.data ?? respuesta;
 
         if (
-            !respuesta
-            || typeof respuesta.token !== 'string'
-            || !respuesta.token
-            || !respuesta.user
-            || typeof respuesta.user !== 'object'
+            !sesion
+            || typeof sesion.token !== 'string'
+            || !sesion.token
+            || !sesion.user
+            || typeof sesion.user !== 'object'
         ) {
             throw new Error('El servidor devolvió una respuesta de inicio de sesión inválida.');
         }
 
-        const rol = normalizarRol(respuesta.user.role ?? respuesta.user.rol);
+        const rol = normalizarRol(sesion.user.role ?? sesion.user.rol);
         if (!rolesValidos.includes(rol)) {
             throw new Error('El usuario no tiene un rol válido para acceder al sistema.');
         }
 
-        guardarSesion(respuesta.token, respuesta.user);
+        guardarSesion(sesion.token, sesion.user);
         window.location.replace('./home.html');
     } catch (error) {
         mensajeError.textContent = error instanceof Error

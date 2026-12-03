@@ -545,6 +545,16 @@
     font-size: 10px;
   }
 
+  .deliveries-page__table td.deliveries-page__message {
+    display: block;
+    grid-column: 1 / -1;
+    text-align: center;
+  }
+
+  .deliveries-page__table td.deliveries-page__message::before {
+    display: none;
+  }
+
   .deliveries-page__table td::before {
     content: attr(data-label);
     color: var(--color-text-muted);

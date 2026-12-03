@@ -67,6 +67,33 @@
             </article>
         </section>
 
+        <section class="organization-profile" id="organization-profile" aria-labelledby="organization-profile-title" hidden>
+            <header class="organization-profile__header">
+                <h2 id="organization-profile-title">Perfil de organización</h2>
+                <p>Administra la información asociada a tu cuenta.</p>
+            </header>
+            <p class="organization-profile__feedback" id="organization-profile-feedback" role="alert" hidden></p>
+            <form class="organization-profile__form" id="organization-profile-form">
+                <label>
+                    Nombre de la organización
+                    <input name="nombreOrganizacion" autocomplete="organization" required>
+                </label>
+                <label>
+                    Tipo de organización
+                    <input name="tipoOrganizacion" required>
+                </label>
+                <label>
+                    Persona responsable
+                    <input name="responsable" required>
+                </label>
+                <label>
+                    Dirección
+                    <input name="direccion" autocomplete="street-address" required>
+                </label>
+                <button class="home-action home-action--primary" type="submit">Guardar perfil</button>
+            </form>
+        </section>
+
     </main>
 
     <script type="module" src="./src/js/home.js"></script>
