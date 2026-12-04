@@ -120,11 +120,14 @@ function renderizarCatalogo() {
         agregar.className = 'solicitudes-page__food-add';
         agregar.type = 'button';
         agregar.textContent = cantidadesSeleccionadas.has(id) ? '✓' : '+';
-        agregar.setAttribute('aria-label', cantidadesSeleccionadas.has(id)
-            ? `Agregar otra unidad de ${nombre}`
-            : `Agregar ${nombre} a la solicitud`);
+        agregar.disabled = cantidadesSeleccionadas.get(id) >= 99;
+        agregar.setAttribute('aria-label', agregar.disabled
+            ? `Cantidad máxima alcanzada para ${nombre}`
+            : cantidadesSeleccionadas.has(id)
+                ? `Agregar otra unidad de ${nombre}`
+                : `Agregar ${nombre} a la solicitud`);
         agregar.addEventListener('click', () => {
-            cantidadesSeleccionadas.set(id, (cantidadesSeleccionadas.get(id) ?? 0) + 1);
+            cantidadesSeleccionadas.set(id, Math.min(99, (cantidadesSeleccionadas.get(id) ?? 0) + 1));
             renderizar();
         });
 
@@ -146,10 +149,9 @@ function cambiarCantidad(id, delta) {
 
 function renderizarSeleccion() {
     const seleccionados = alimentos.filter(alimento => cantidadesSeleccionadas.has(obtenerId(alimento)));
-    const totalUnidades = [...cantidadesSeleccionadas.values()].reduce((total, cantidad) => total + cantidad, 0);
 
     contadorAlimentos.textContent = `${seleccionados.length} ${seleccionados.length === 1 ? 'ALIMENTO' : 'ALIMENTOS'}`;
-    contadorUnidades.textContent = `${totalUnidades} ${totalUnidades === 1 ? 'unidad' : 'unidades'} en total`;
+    actualizarContadorUnidades();
     botonEnviar.disabled = seleccionados.length === 0;
     contenedorSeleccionados.replaceChildren();
 
@@ -180,9 +182,27 @@ function renderizarSeleccion() {
         restar.setAttribute('aria-label', `Quitar una unidad de ${obtenerNombre(alimento)}`);
         restar.addEventListener('click', () => cambiarCantidad(id, -1));
 
-        const cantidad = document.createElement('output');
-        cantidad.textContent = String(cantidadesSeleccionadas.get(id));
+        const cantidad = document.createElement('input');
+        cantidad.className = 'solicitudes-page__quantity-input';
+        cantidad.type = 'number';
+        cantidad.min = '1';
+        cantidad.max = '99';
+        cantidad.step = '1';
+        cantidad.value = String(cantidadesSeleccionadas.get(id));
         cantidad.setAttribute('aria-label', `Cantidad de ${obtenerNombre(alimento)}`);
+        cantidad.addEventListener('input', () => {
+            const valor = Number(cantidad.value);
+            if (Number.isInteger(valor) && valor >= 1 && valor <= 99) {
+                cantidadesSeleccionadas.set(id, valor);
+                actualizarContadorUnidades();
+            }
+        });
+        cantidad.addEventListener('change', () => {
+            const valor = Number(cantidad.value);
+            if (!Number.isInteger(valor) || valor < 1 || valor > 99) {
+                cantidad.value = String(cantidadesSeleccionadas.get(id));
+            }
+        });
 
         const sumar = document.createElement('button');
         sumar.type = 'button';
@@ -195,6 +215,11 @@ function renderizarSeleccion() {
         item.append(info, control);
         contenedorSeleccionados.appendChild(item);
     }
+}
+
+function actualizarContadorUnidades() {
+    const totalUnidades = [...cantidadesSeleccionadas.values()].reduce((total, cantidad) => total + cantidad, 0);
+    contadorUnidades.textContent = `${totalUnidades} ${totalUnidades === 1 ? 'unidad' : 'unidades'} en total`;
 }
 
 function renderizar() {

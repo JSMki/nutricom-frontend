@@ -164,22 +164,22 @@ function renderizarPagina(donacion) {
 
     const resumen = crearElemento('aside', 'claim-receipt-card');
     resumen.setAttribute('aria-labelledby', 'claim-receipt-title');
-    const tituloResumen = crearElemento('h2', '', 'Resumen de recepción');
+    const tituloResumen = crearElemento('h2', '', 'Resumen del reclamo');
     tituloResumen.id = 'claim-receipt-title';
     resumen.append(
-        crearElemento('span', 'claim-receipt-card__eyebrow', 'RECEPCIÓN'),
+        crearElemento('span', 'claim-receipt-card__eyebrow', 'RECLAMO'),
         tituloResumen,
-        crearElemento('p', 'claim-receipt-card__description', 'El reclamo quedará pendiente hasta que el comercio lo acepte.'),
+        crearElemento('p', 'claim-receipt-card__description', 'El comercio debe aceptar tu reclamo antes de asignar la donación.'),
     );
     const estadisticas = crearElemento('dl', 'claim-receipt-card__stats');
     estadisticas.append(
         crearDato('Alimentos incluidos', String(donacion.detalles.length)),
-        crearDato('Estado', 'Disponible'),
+        crearDato('Estado', 'Pendiente de aceptación'),
     );
     const nota = crearElemento('p', 'claim-receipt-card__notice');
     nota.append(
         crearElemento('span', '', 'i'),
-        crearElemento('span', '', 'Revisa las fechas con el comercio al recibir físicamente los productos.'),
+        crearElemento('span', '', 'Confirma la recepción únicamente cuando el comercio te entregue los alimentos.'),
     );
     const actions = crearElemento('div', 'claim-actions');
     const back = crearElemento('a', 'claim-button claim-button--secondary', 'Cancelar');
@@ -222,7 +222,7 @@ botonConfirmar.addEventListener('click', async () => {
         exito.append(
             crearElemento('span', 'claim-success__icon', '✓'),
             crearElemento('h2', '', 'Reclamo enviado'),
-            crearElemento('p', '', 'El comercio revisará tu reclamo y podrá asignar la donación.'),
+            crearElemento('p', '', 'El comercio revisará tu solicitud. Si la acepta, la donación aparecerá como asignada en “Mis reclamos”.'),
         );
         contenido.replaceChildren(exito);
         window.setTimeout(() => {

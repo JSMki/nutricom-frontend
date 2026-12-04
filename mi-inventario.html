@@ -1,0 +1,122 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="theme-color" content="#103f32">
+    <title>Mi inventario - NutriComunidad</title>
+    <link rel="stylesheet" href="./src/css/mi-inventario.css">
+</head>
+<body class="home-layout inventory-page">
+    <include src="homesidebar.html"></include>
+    <include src="homeheader.html"></include>
+
+    <main class="home-main inventory-page__main">
+        <header class="inventory-page__header">
+            <div>
+                <p class="inventory-page__eyebrow">EXISTENCIAS DE TU ORGANIZACIÓN</p>
+                <h1 class="inventory-page__title">Mi inventario</h1>
+                <p class="inventory-page__description">Consulta los alimentos y lotes registrados a nombre de tu organización.</p>
+            </div>
+            <button class="home-action home-action--primary" id="inventory-add-button" type="button">Agregar existencias</button>
+        </header>
+
+        <p class="inventory-page__feedback" id="inventory-feedback" role="status" aria-live="polite" hidden></p>
+        <section class="inventory-page__summary" aria-label="Resumen del inventario">
+            <article><span>Alimentos registrados</span><strong id="inventory-food-count">0</strong></article>
+            <article><span>Lotes</span><strong id="inventory-lot-count">0</strong></article>
+            <article><span>Lotes con existencias</span><strong id="inventory-stock-count">0</strong></article>
+        </section>
+
+        <section class="inventory-page__table-card" aria-label="Alimentos del inventario de la organización">
+            <div class="inventory-page__filters">
+                <label class="inventory-page__search" for="inventory-search">
+                    <span class="sr-only">Buscar alimento</span>
+                    <input id="inventory-search" type="search" placeholder="Buscar alimento..." autocomplete="off">
+                </label>
+                <label class="inventory-page__filter" for="inventory-status-filter">
+                    <span class="sr-only">Filtrar por estado</span>
+                    <select id="inventory-status-filter">
+                        <option value="">Todos los estados</option>
+                        <option value="disponible">Disponible</option>
+                        <option value="por agotarse">Por agotarse</option>
+                        <option value="agotado">Agotado</option>
+                    </select>
+                </label>
+                <span class="inventory-page__filter-count" id="inventory-filter-count">0 filtros</span>
+            </div>
+            <div class="inventory-page__table-scroll">
+                <table class="inventory-page__table">
+                    <thead>
+                        <tr>
+                            <th scope="col">Alimento</th>
+                            <th scope="col">Unidad</th>
+                            <th scope="col">Existencias</th>
+                            <th scope="col">Estado</th>
+                            <th scope="col">Lotes</th>
+                            <th scope="col"><span class="sr-only">Acciones</span></th>
+                        </tr>
+                    </thead>
+                    <tbody id="inventory-list">
+                        <tr><td class="inventory-page__message" colspan="6">Cargando inventario...</td></tr>
+                    </tbody>
+                </table>
+            </div>
+        </section>
+    </main>
+
+    <dialog class="inventory-dialog" id="inventory-dialog" aria-labelledby="inventory-dialog-title">
+        <form class="inventory-dialog__form" id="inventory-form">
+            <header class="inventory-dialog__header">
+                <div>
+                    <p class="inventory-page__eyebrow">REGISTRO DE LOTE</p>
+                    <h2 id="inventory-dialog-title">Agregar existencias</h2>
+                </div>
+                <button class="inventory-dialog__close" id="inventory-dialog-close" type="button" aria-label="Cerrar">×</button>
+            </header>
+
+            <label>
+                <span>Alimento <span aria-hidden="true">*</span></span>
+                <select id="inventory-food" name="id_alimento" required>
+                    <option value="">Selecciona un alimento</option>
+                </select>
+            </label>
+            <label>
+                <span>Número de lote</span>
+                <input name="numero_lote" type="text" maxlength="50" autocomplete="off">
+            </label>
+            <div class="inventory-dialog__grid">
+                <label>
+                    <span>Cantidad inicial <span aria-hidden="true">*</span></span>
+                    <input name="cantidad_inicial" type="number" min="0.01" step="0.01" required>
+                </label>
+                <label>
+                    <span>Cantidad actual</span>
+                    <input name="cantidad_actual" type="number" min="0" step="0.01">
+                </label>
+            </div>
+            <div class="inventory-dialog__grid">
+                <label>
+                    <span>Fecha de recepción</span>
+                    <input name="fecha_recepcion" type="date">
+                </label>
+                <label>
+                    <span>Fecha de caducidad</span>
+                    <input name="fecha_caducidad" type="date">
+                </label>
+            </div>
+            <label>
+                <span>Consumo preferente</span>
+                <input name="fecha_consumo_pref" type="date">
+            </label>
+            <p class="inventory-dialog__error" id="inventory-form-error" role="alert" hidden></p>
+            <footer class="inventory-dialog__actions">
+                <button class="home-action home-action--secondary" id="inventory-cancel" type="button">Cancelar</button>
+                <button class="home-action home-action--primary" id="inventory-save" type="submit">Guardar lote</button>
+            </footer>
+        </form>
+    </dialog>
+
+    <script type="module" src="./src/js/mi-inventario.js"></script>
+</body>
+</html>

@@ -311,11 +311,21 @@
   cursor: pointer;
 }
 
-.solicitudes-page__quantity output {
-  min-width: 12px;
+.solicitudes-page__quantity-input {
+  width: 54px;
+  min-height: 34px;
+  padding: 3px 4px;
+  border: 1px solid var(--color-border);
+  border-radius: 6px;
+  background: #ffffff;
   color: var(--color-text-main);
   font-size: 11px;
   text-align: center;
+}
+
+.solicitudes-page__quantity-input:focus-visible {
+  outline: 3px solid rgb(40 122 86 / 25%);
+  border-color: var(--color-secondary);
 }
 
 .solicitudes-page__summary-footer {

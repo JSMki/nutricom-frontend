@@ -16,7 +16,7 @@
             <div class="home-welcome__content">
                 <p class="home-welcome__date" id="dashboard-date">Resumen de tu comunidad</p>
                 <h1 class="home-welcome__title" id="dashboard-greeting">Buenos días</h1>
-                <p>Aquí tienes el resumen del impacto de tu comunidad.</p>
+                <p class="home-welcome__description">Aquí tienes el resumen de la actividad de tu cuenta.</p>
                 <p id="dashboard-metrics-note" role="status" hidden></p>
             </div>
         </header>
@@ -68,53 +68,15 @@
             </article>
         </section>
 
-        <section class="organization-profile" id="organization-profile" aria-labelledby="organization-profile-title" hidden>
-            <header class="organization-profile__header">
-                <h2 id="organization-profile-title">Mi perfil</h2>
-                <p>Actualiza los datos asociados a tu cuenta.</p>
+        <section class="home-shortcuts" aria-labelledby="dashboard-shortcuts-title">
+            <header class="home-shortcuts__header">
+                <div>
+                    <p class="home-welcome__date">SIGUIENTE PASO</p>
+                    <h2 id="dashboard-shortcuts-title">Accesos rápidos</h2>
+                </div>
+                <p>Ve directamente a las tareas principales de tu cuenta.</p>
             </header>
-            <p class="organization-profile__feedback" id="organization-profile-feedback" role="alert" hidden></p>
-            <form class="organization-profile__form" id="beneficiary-profile-form" hidden>
-                <label>Nombre<input name="nombre" autocomplete="given-name" required></label>
-                <label>Apellido paterno<input name="apellido" autocomplete="family-name" required></label>
-                <label>Apellido materno<input name="apellidoMaterno" autocomplete="additional-name"></label>
-                <label>Teléfono<input name="telefono" type="tel" autocomplete="tel"></label>
-                <label>Correo electrónico<input name="correo" type="email" autocomplete="email"></label>
-                <label>Número de integrantes<input name="numeroIntegrantes" type="number" min="1" required></label>
-                <label>Colonia<input name="colonia" readonly aria-readonly="true"></label>
-                <label>Calle<input name="calle" autocomplete="address-line1"></label>
-                <label>Número<input name="numero" autocomplete="address-line2"></label>
-                <label>Dirección<input name="direccion" autocomplete="address-line1"></label>
-                <input name="idColonia" type="hidden">
-                <button class="home-action home-action--primary" type="submit">Guardar perfil</button>
-            </form>
-            <form class="organization-profile__form" id="commerce-profile-form" hidden>
-                <label>Nombre comercial<input name="nombreComercial" autocomplete="organization" required></label>
-                <label>Razón social<input name="razonSocial"></label>
-                <label>Tipo de comercio<input name="tipoComercio"></label>
-                <label>Colonia<input name="colonia"></label>
-                <label>Dirección<input name="direccion" autocomplete="address-line1"></label>
-                <button class="home-action home-action--primary" type="submit">Guardar perfil</button>
-            </form>
-            <form class="organization-profile__form" id="organization-profile-form" hidden>
-                <label>
-                    Nombre de la organización
-                    <input name="nombreOrganizacion" autocomplete="organization" required>
-                </label>
-                <label>
-                    Tipo de organización
-                    <input name="tipoOrganizacion">
-                </label>
-                <label>
-                    Persona responsable
-                    <input name="responsable">
-                </label>
-                <label>
-                    Dirección
-                    <input name="direccion" autocomplete="address-line1">
-                </label>
-                <button class="home-action home-action--primary" type="submit">Guardar perfil</button>
-            </form>
+            <div class="home-shortcuts__grid" id="dashboard-shortcuts"></div>
         </section>
 
     </main>

@@ -67,24 +67,20 @@ function configurarNavegacion(rol) {
         }
     });
 
-    if (rol === 'admin') {
-        document.querySelector('.home-sidebar__link[href="./home.html#organization-profile"]')
-            ?.closest('.home-sidebar__item')?.remove();
-    }
-
     const paginaActual = obtenerPaginaActual();
     const destinosPorDetalle = {
         'alimento-detalle': 'alimentos',
         'alimento-form': 'alimentos',
         'detalle-donacion': 'donaciones-disponibles',
         'reclamar-donacion': 'donaciones-disponibles',
+        'mis-reclamos': 'mis-reclamos',
+        'mi-inventario': 'mi-inventario',
         'solicitudes-recibidas': 'solicitudes-recibidas',
+        'organizaciones-pendientes': 'organizaciones-pendientes',
         entregas: 'entregas',
     };
     const destinoActivo = destinosPorDetalle[paginaActual] ?? paginaActual;
-    const enlaceActivo = window.location.hash === '#organization-profile'
-        ? document.querySelector('.home-sidebar__link[href="./home.html#organization-profile"]')
-        : document.querySelector(`.home-sidebar__link[href="./${destinoActivo}.html"]`);
+    const enlaceActivo = document.querySelector(`.home-sidebar__link[href="./${destinoActivo}.html"]`);
 
     document.querySelectorAll('.home-sidebar__link[aria-current="page"]').forEach(enlace => {
         enlace.removeAttribute('aria-current');
@@ -95,6 +91,78 @@ function configurarNavegacion(rol) {
         evento.preventDefault();
         cerrarSesion();
     });
+}
+
+function obtenerLista(respuesta, claves) {
+    if (Array.isArray(respuesta)) return respuesta;
+    for (const clave of ['data', ...claves]) {
+        if (Array.isArray(respuesta?.[clave])) return respuesta[clave];
+    }
+    throw new Error('El servidor devolvió un resumen con formato inválido.');
+}
+
+function obtenerEstado(registro) {
+    return String(
+        registro.estado ?? registro.estado_reclamo ?? registro.estadoReclamo ?? registro.status ?? '',
+    ).trim().toLocaleLowerCase('es-MX');
+}
+
+async function actualizarIndicadorSidebar(rol) {
+    const contenedor = document.getElementById('sidebar-activity');
+    const etiqueta = document.getElementById('sidebar-activity-label');
+    const valor = document.getElementById('sidebar-activity-value');
+    const detalle = document.getElementById('sidebar-activity-detail');
+    if (!contenedor || !etiqueta || !valor || !detalle) return;
+
+    const configuracion = {
+        admin: {
+            titulo: 'Organizaciones por validar',
+            detalle: 'Esperan revisión administrativa',
+            ruta: '/api/organizaciones/pendientes',
+            claves: ['organizaciones', 'organizations', 'items'],
+            contar: lista => lista.length,
+        },
+        comercio: {
+            titulo: 'Donaciones disponibles',
+            detalle: 'Esperan asignación',
+            ruta: '/api/donations/mine',
+            claves: ['donations', 'donaciones', 'items'],
+            contar: lista => lista.filter(item => obtenerEstado(item) === 'disponible').length,
+        },
+        organizacion: {
+            titulo: 'Reclamos pendientes',
+            detalle: 'Esperan respuesta del comercio',
+            ruta: '/api/donations/claims/mine',
+            claves: ['claims', 'reclamos', 'items'],
+            contar: lista => lista.filter(item => [
+                'solicitado',
+                'pendiente',
+                'requested',
+                'pending',
+            ].includes(obtenerEstado(item))).length,
+        },
+        beneficiario: {
+            titulo: 'Solicitudes en espera',
+            detalle: 'Pendientes de atención',
+            ruta: '/api/requests/mine',
+            claves: ['requests', 'solicitudes', 'items'],
+            contar: lista => lista.filter(item => ['pendiente', 'pending'].includes(obtenerEstado(item))).length,
+        },
+    }[rol];
+
+    if (!configuracion) return;
+    etiqueta.textContent = configuracion.titulo;
+    detalle.textContent = configuracion.detalle;
+
+    try {
+        const respuesta = await api.get(configuracion.ruta);
+        const lista = obtenerLista(respuesta, configuracion.claves);
+        valor.textContent = new Intl.NumberFormat('es-MX').format(configuracion.contar(lista));
+    } catch (error) {
+        valor.textContent = '—';
+        detalle.textContent = 'No se pudo cargar este dato.';
+        console.error('No se pudo cargar el indicador del sidebar.', error);
+    }
 }
 
 async function inicializarAutenticacion() {
@@ -141,7 +209,7 @@ async function inicializarAutenticacion() {
         return esperarRedireccion();
     }
 
-    let estadoOrganizacion = 'activo';
+    let estadoOrganizacion = 'sin_perfil';
     if (rol === 'organizacion') {
         try {
             const respuestaPerfil = await api.get('/api/organizaciones/mia');
@@ -151,7 +219,9 @@ async function inicializarAutenticacion() {
                 ? 'activo'
                 : ['pendiente', 'pending', 'pendiente de validación'].includes(estado)
                     ? 'pendiente'
-                    : estado;
+                    : ['rechazado', 'rejected'].includes(estado)
+                        ? 'rechazado'
+                        : estado || 'sin_perfil';
         } catch (error) {
             if (error instanceof ApiError && error.status === 404) {
                 estadoOrganizacion = 'sin_perfil';
@@ -173,6 +243,7 @@ async function inicializarAutenticacion() {
     actualizarPerfil(usuario, nombre, rol);
     configurarNavegacion(rol);
     document.body.style.visibility = '';
+    void actualizarIndicadorSidebar(rol);
 
     return {
         ...usuario,

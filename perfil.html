@@ -1,0 +1,100 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="theme-color" content="#103f32">
+    <title>Mi perfil - NutriComunidad</title>
+    <link rel="stylesheet" href="./src/css/perfil.css">
+</head>
+<body class="home-layout profile-page">
+    <include src="homesidebar.html"></include>
+    <include src="homeheader.html"></include>
+
+    <main class="home-main profile-page__main">
+        <header class="profile-page__heading">
+            <div>
+                <p class="profile-page__eyebrow">TU CUENTA</p>
+                <h1 class="profile-page__title">Mi perfil</h1>
+                <p class="profile-page__description">Consulta tu información. Pulsa editar para realizar cambios.</p>
+            </div>
+        </header>
+
+        <section class="profile-card" aria-labelledby="account-info-title">
+            <div class="profile-card__heading">
+                <div>
+                    <h2 id="account-info-title">Información de cuenta</h2>
+                    <p>Datos de acceso y tipo de cuenta.</p>
+                </div>
+                <span class="profile-card__role" id="profile-role">Cuenta</span>
+            </div>
+            <dl class="profile-account">
+                <div><dt>Nombre</dt><dd id="profile-account-name">—</dd></div>
+                <div><dt>Correo</dt><dd id="profile-account-email">—</dd></div>
+            </dl>
+        </section>
+
+        <section class="profile-card" id="role-profile-section" aria-labelledby="role-profile-title" hidden>
+            <div class="profile-card__heading">
+                <div>
+                    <h2 id="role-profile-title">Datos del perfil</h2>
+                    <p id="role-profile-description">Información asociada a tu rol.</p>
+                </div>
+                <span class="profile-card__status" id="profile-status" hidden></span>
+            </div>
+            <p class="profile-feedback" id="profile-feedback" role="status" aria-live="polite" hidden></p>
+            <p class="profile-password-note" id="profile-password-note" hidden>Editar estos datos no cambia tu contraseña.</p>
+
+            <form class="profile-form" id="beneficiary-profile-form" hidden>
+                <label>Nombre<input name="nombre" autocomplete="given-name" required readonly></label>
+                <label>Apellido paterno<input name="apellido" autocomplete="family-name" required readonly></label>
+                <label>Apellido materno<input name="apellidoMaterno" autocomplete="additional-name" readonly></label>
+                <label>Teléfono<input name="telefono" type="tel" autocomplete="tel" readonly></label>
+                <label>Correo electrónico<input name="correo" type="email" autocomplete="email" readonly></label>
+                <label>Número de integrantes<input name="numeroIntegrantes" type="number" min="1" required readonly></label>
+                <label>Colonia<input name="colonia" autocomplete="address-level3" readonly></label>
+                <label>Calle<input name="calle" autocomplete="address-line1" readonly></label>
+                <label>Número<input name="numero" autocomplete="address-line2" readonly></label>
+                <input name="idColonia" type="hidden">
+                <div class="profile-form__actions">
+                    <button class="home-action home-action--secondary" type="button" data-profile-cancel hidden>Cancelar</button>
+                    <button class="home-action home-action--primary" type="submit" data-profile-save hidden>Guardar cambios</button>
+                </div>
+            </form>
+
+            <form class="profile-form" id="commerce-profile-form" hidden>
+                <label>Nombre comercial<input name="nombreComercial" autocomplete="organization" required readonly></label>
+                <label>Razón social<input name="razonSocial" readonly></label>
+                <label>Tipo de comercio<input name="tipoComercio" readonly></label>
+                <label>Colonia<input name="colonia" readonly></label>
+                <label>Dirección<input name="direccion" autocomplete="address-line1" readonly></label>
+                <div class="profile-form__actions">
+                    <button class="home-action home-action--secondary" type="button" data-profile-cancel hidden>Cancelar</button>
+                    <button class="home-action home-action--primary" type="submit" data-profile-save hidden>Guardar cambios</button>
+                </div>
+            </form>
+
+            <form class="profile-form" id="organization-profile-form" hidden>
+                <label>Nombre de la organización<input name="nombreOrganizacion" autocomplete="organization" required readonly></label>
+                <label>Tipo de organización<input name="tipoOrganizacion" readonly></label>
+                <label>Persona responsable<input name="responsable" readonly></label>
+                <label>Dirección<input name="direccion" autocomplete="address-line1" readonly></label>
+                <div class="profile-form__actions">
+                    <button class="home-action home-action--secondary" type="button" data-profile-cancel hidden>Cancelar</button>
+                    <button class="home-action home-action--primary" type="submit" data-profile-save hidden>Guardar cambios</button>
+                </div>
+            </form>
+
+            <div class="profile-card__actions" id="profile-view-actions" hidden>
+                <button class="home-action home-action--primary" id="profile-edit" type="button">Editar perfil</button>
+            </div>
+        </section>
+
+        <p class="profile-admin-note" id="profile-admin-note" hidden>
+            La cuenta de administrador se muestra en modo de consulta. El backend no ofrece una ruta de edición de perfil personal; la edición de cuentas administrativas requiere cambiar la contraseña desde el módulo de usuarios.
+        </p>
+    </main>
+
+    <script type="module" src="./src/js/perfil.js"></script>
+</body>
+</html>

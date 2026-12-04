@@ -1,13 +1,29 @@
 import './main.js';
 import { usuarioAutenticado } from './main.js';
-import { crearDonacion, obtenerAlimentos, obtenerDonaciones } from './datos.js';
+import {
+    aceptarSiguienteReclamoDonacion,
+    crearDonacion,
+    obtenerAlimentos,
+    obtenerDonaciones,
+    obtenerReclamosDonacion,
+} from './datos.js';
+import { crearPaginacion } from './paginacion.js';
 
 const formatoNumero = new Intl.NumberFormat('es-MX', { maximumFractionDigits: 2 });
 const tabla = document.getElementById('donacion-tabla');
+const paginacionDonaciones = crearPaginacion(
+    tabla.closest('.donaciones-page__table-scroll'),
+    'donaciones',
+);
 const mensajeVacio = document.getElementById('donacion-vacia');
 const busqueda = document.getElementById('donacion-buscar');
 const filtroEstado = document.getElementById('donacion-filtro-estado');
 const dialogo = document.getElementById('donacion-dialog');
+const dialogoReclamos = document.getElementById('donacion-claims-dialog');
+const listaReclamos = document.getElementById('donacion-claims-list');
+const paginacionReclamosDonacion = crearPaginacion(listaReclamos, 'reclamos');
+const feedbackReclamos = document.getElementById('donacion-claims-feedback');
+const botonAceptarReclamo = document.getElementById('donacion-claims-accept');
 const formulario = document.getElementById('donacion-form');
 const detalle = document.getElementById('donacion-detail');
 const lineas = document.getElementById('donacion-lineas');
@@ -16,6 +32,8 @@ const botonGuardar = document.getElementById('donacion-guardar');
 const botonAgregarAlimento = document.getElementById('donacion-agregar-alimento');
 const sidebarToggle = document.getElementById('toggle-sidebar-btn');
 let contadorLineasDetalle = 0;
+let donacionReclamoActual = null;
+let reclamosActuales = [];
 
 let alimentos = await obtenerAlimentos();
 let donaciones = await obtenerDonaciones();
@@ -98,6 +116,14 @@ function crearFilaDonacion(donacion) {
 
     const celdaAccion = document.createElement('td');
     celdaAccion.append(botonDetalle);
+    if (usuarioAutenticado.role === 'comercio' && donacion.estado === 'disponible') {
+        const botonReclamos = document.createElement('button');
+        botonReclamos.className = 'donaciones-page__detail-button';
+        botonReclamos.type = 'button';
+        botonReclamos.textContent = 'Gestionar reclamos';
+        botonReclamos.addEventListener('click', () => abrirReclamos(donacion));
+        celdaAccion.append(botonReclamos);
+    }
 
     fila.append(
         crearCelda(`DON-${String(donacion.id_donacion).padStart(4, '0')}`, 'donaciones-page__folio'),
@@ -113,8 +139,14 @@ function crearFilaDonacion(donacion) {
 
 function renderizarTabla() {
     const filtradas = obtenerDonacionesFiltradas();
-    tabla.replaceChildren(...filtradas.map(crearFilaDonacion));
+    const visibles = paginacionDonaciones.paginar(filtradas, renderizarTabla);
+    tabla.replaceChildren(...visibles.map(crearFilaDonacion));
     mensajeVacio.hidden = filtradas.length > 0;
+}
+
+function reiniciarPaginacionDonaciones() {
+    paginacionDonaciones.reiniciar();
+    renderizarTabla();
 }
 
 function renderizarResumen() {
@@ -125,6 +157,85 @@ function renderizarResumen() {
     document.getElementById('donacion-asignadas').textContent = formatoNumero.format(
         donaciones.filter(donacion => donacion.id_organizacion !== null).length,
     );
+}
+
+function mostrarErrorReclamos(mensaje) {
+    feedbackReclamos.hidden = !mensaje;
+    feedbackReclamos.textContent = mensaje;
+    feedbackReclamos.classList.toggle('donacion-form__error--visible', Boolean(mensaje));
+}
+
+function renderizarReclamos() {
+    const visibles = paginacionReclamosDonacion.paginar(reclamosActuales, renderizarReclamos);
+    const nodos = visibles.map(reclamo => {
+        const item = document.createElement('article');
+        item.className = 'donacion-claims-list__item';
+        const organizacion = reclamo.organizacion ?? reclamo.organization ?? {};
+        const nombre = reclamo.nombreOrganizacion ?? reclamo.nombre_organizacion
+            ?? organizacion.nombreOrganizacion ?? organizacion.nombre_organizacion ?? 'Organización';
+        const estado = reclamo.estadoReclamo ?? reclamo.estado_reclamo ?? reclamo.estado ?? 'solicitado';
+        const fecha = reclamo.fechaReclamo ?? reclamo.fecha_reclamo ?? reclamo.createdAt;
+        const comentario = reclamo.observaciones;
+        const titulo = document.createElement('strong');
+        titulo.textContent = nombre;
+        const detalle = document.createElement('span');
+        detalle.textContent = `Estado: ${String(estado)}${fecha ? ` · ${new Date(fecha).toLocaleDateString('es-MX')}` : ''}`;
+        item.append(titulo, detalle);
+        if (comentario) {
+            const observaciones = document.createElement('span');
+            observaciones.textContent = `Observaciones: ${comentario}`;
+            item.appendChild(observaciones);
+        }
+        return item;
+    });
+
+    if (nodos.length === 0) {
+        const vacio = document.createElement('p');
+        vacio.textContent = 'Esta donación todavía no tiene reclamos.';
+        vacio.className = 'donaciones-page__table-note';
+        nodos.push(vacio);
+    }
+    listaReclamos.replaceChildren(...nodos);
+    const hayPendientes = reclamosActuales.some(reclamo => {
+        const estado = String(reclamo.estadoReclamo ?? reclamo.estado_reclamo ?? reclamo.estado ?? '')
+            .trim().toLocaleLowerCase('es-MX');
+        return ['solicitado', 'pendiente', 'requested', 'pending'].includes(estado);
+    });
+    botonAceptarReclamo.disabled = !hayPendientes || donacionReclamoActual?.estado !== 'disponible';
+}
+
+async function abrirReclamos(donacion) {
+    donacionReclamoActual = donacion;
+    document.getElementById('donacion-claims-title').textContent =
+        `Reclamos de DON-${String(donacion.id_donacion).padStart(4, '0')}`;
+    listaReclamos.replaceChildren();
+    mostrarErrorReclamos('');
+    botonAceptarReclamo.disabled = true;
+    dialogoReclamos.showModal();
+    try {
+        reclamosActuales = await obtenerReclamosDonacion(donacion.id_donacion);
+        renderizarReclamos();
+    } catch (error) {
+        mostrarErrorReclamos(error instanceof Error ? error.message : 'No se pudieron cargar los reclamos.');
+    }
+}
+
+async function aceptarSiguienteReclamo() {
+    if (!donacionReclamoActual || reclamosActuales.length === 0) return;
+    if (!window.confirm('Se asignará esta donación al reclamo pendiente más antiguo. ¿Continuar?')) return;
+    botonAceptarReclamo.disabled = true;
+    mostrarErrorReclamos('');
+    try {
+        await aceptarSiguienteReclamoDonacion(donacionReclamoActual.id_donacion);
+        donacionReclamoActual = null;
+        dialogoReclamos.close();
+        donaciones = await obtenerDonaciones();
+        renderizarResumen();
+        renderizarTabla();
+    } catch (error) {
+        mostrarErrorReclamos(error instanceof Error ? error.message : 'No se pudo aceptar el reclamo.');
+        botonAceptarReclamo.disabled = false;
+    }
 }
 
 function crearLineaDetalle() {
@@ -364,11 +475,17 @@ botonAgregarAlimento.addEventListener('click', crearLineaDetalle);
 document.getElementById('donacion-dialog-cerrar').addEventListener('click', () => dialogo.close());
 document.getElementById('donacion-cancelar').addEventListener('click', () => dialogo.close());
 document.getElementById('donacion-detail-cerrar').addEventListener('click', () => dialogo.close());
+document.getElementById('donacion-claims-close').addEventListener('click', () => dialogoReclamos.close());
+document.getElementById('donacion-claims-dismiss').addEventListener('click', () => dialogoReclamos.close());
+botonAceptarReclamo.addEventListener('click', aceptarSiguienteReclamo);
 document.getElementById('donacion-form').addEventListener('submit', guardarFormulario);
-document.getElementById('donacion-buscar').addEventListener('input', renderizarTabla);
-document.getElementById('donacion-filtro-estado').addEventListener('change', renderizarTabla);
+document.getElementById('donacion-buscar').addEventListener('input', reiniciarPaginacionDonaciones);
+document.getElementById('donacion-filtro-estado').addEventListener('change', reiniciarPaginacionDonaciones);
 dialogo.addEventListener('click', evento => {
     if (evento.target === dialogo) dialogo.close();
+});
+dialogoReclamos.addEventListener('click', evento => {
+    if (evento.target === dialogoReclamos) dialogoReclamos.close();
 });
 
 renderizarResumen();

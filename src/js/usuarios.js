@@ -7,6 +7,7 @@ import {
     eliminarUsuarioDirectorio,
 } from './datos.js';
 import { ApiError } from './api.js';
+import { crearPaginacion } from './paginacion.js';
 
 // El perfil se carga desde la sesión en main.js
 const sidebarToggle = document.getElementById('toggle-sidebar-btn');
@@ -23,6 +24,10 @@ sidebarToggle?.addEventListener('click', () => {
 let listaUsuarios = [];
 let usuarioEditandoId = null;
 let datosOriginalesUsuario = null;
+const paginacionUsuarios = crearPaginacion(
+    document.querySelector('.usuarios-page__table-scroll'),
+    'usuarios',
+);
 
 function mostrarError(error) {
     const aviso = document.getElementById('usuarios-error');
@@ -80,12 +85,8 @@ function renderizarTabla() {
         return coincideTexto && coincideRol && coincideEstado;
     });
 
+    const visibles = paginacionUsuarios.paginar(filtrados, renderizarTabla);
     tbody.innerHTML = '';
-    const countLabel = document.getElementById('usuarios-count-label');
-    if (countLabel) {
-        countLabel.textContent = `Mostrando 1–${filtrados.length} de ${listaUsuarios.length} usuarios`;
-    }
-
     if (filtrados.length === 0) {
         const tr = document.createElement('tr');
         const td = document.createElement('td');
@@ -98,7 +99,7 @@ function renderizarTabla() {
         return;
     }
 
-    filtrados.forEach(u => {
+    visibles.forEach(u => {
         const tr = document.createElement('tr');
 
         const tdCuenta = document.createElement('td');
@@ -184,6 +185,7 @@ async function cargarDirectorio() {
         actualizarPildoras(listaUsuarios);
         renderizarTabla();
     } catch (error) {
+        paginacionUsuarios.limpiar();
         mostrarError(error);
         tbody.replaceChildren();
         const filaError = document.createElement('tr');
@@ -197,11 +199,16 @@ async function cargarDirectorio() {
 }
 
 // 3. Eventos de búsqueda y filtros
-document.getElementById('input-buscar')?.addEventListener('input', renderizarTabla);
-document.getElementById('select-rol')?.addEventListener('change', renderizarTabla);
-document.getElementById('select-estado')?.addEventListener('change', renderizarTabla);
+function reiniciarPaginaUsuarios() {
+    paginacionUsuarios.reiniciar();
+    renderizarTabla();
+}
 
-// 4. Control de Modales (Agregar usuario & Hacer solicitud)
+document.getElementById('input-buscar')?.addEventListener('input', reiniciarPaginaUsuarios);
+document.getElementById('select-rol')?.addEventListener('change', reiniciarPaginaUsuarios);
+document.getElementById('select-estado')?.addEventListener('change', reiniciarPaginaUsuarios);
+
+// 4. Control del formulario de usuario
 const modalUser = document.getElementById('modal-usuario');
 const formUsuario = document.getElementById('form-usuario');
 const feedbackFormularioUsuario = document.getElementById('usuario-form-feedback');
