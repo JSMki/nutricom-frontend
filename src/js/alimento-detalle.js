@@ -1,29 +1,14 @@
-import { obtenerAlimento, obtenerCategorias, obtenerUsuarioActual } from './datos.js';
+import './main.js';
+import { obtenerAlimento, obtenerCategorias } from './datos.js';
 
 const numero = new Intl.NumberFormat('es-MX', { maximumFractionDigits: 2 });
 const id = new URLSearchParams(window.location.search).get('id');
-const [alimento, categorias, usuario] = await Promise.all([
+const [alimento, categorias] = await Promise.all([
     id ? obtenerAlimento(id) : Promise.resolve(null),
     obtenerCategorias(),
-    obtenerUsuarioActual(),
 ]);
 
-document.getElementById('user-fullname').textContent = usuario.nombre;
-document.getElementById('user-role').textContent = usuario.nombreRol;
-document.getElementById('user-initials').textContent = usuario.nombre
-    .trim()
-    .split(/\s+/)
-    .slice(0, 2)
-    .map(nombre => nombre[0])
-    .join('')
-    .toLocaleUpperCase('es-MX');
-
 const sidebarToggle = document.getElementById('toggle-sidebar-btn');
-const activeLink = document.querySelector('.home-sidebar__link[href="./alimentos.html"]');
-document.querySelectorAll('.home-sidebar__link[aria-current="page"]').forEach(link => {
-    link.removeAttribute('aria-current');
-});
-activeLink?.setAttribute('aria-current', 'page');
 sidebarToggle.addEventListener('click', () => {
     const collapsed = document.body.classList.toggle('home-layout--sidebar-collapsed');
     document.body.classList.toggle('food-detail-page--sidebar-collapsed', collapsed);
@@ -47,7 +32,9 @@ if (!alimento) {
     title.textContent = alimento.nombre_alimento;
     document.title = `${alimento.nombre_alimento} - NutriComunidad`;
 
-    const categoria = categorias.find(item => item.id_categoria === alimento.id_categoria);
+    const categoria = alimento.id_categoria == null || alimento.id_categoria === ''
+        ? undefined
+        : categorias.find(item => String(item.id_categoria) === String(alimento.id_categoria));
     const campos = [
         ['Categoría', categoria?.nombre_categoria ?? 'Sin categoría'],
         ['Descripción', alimento.descripcion || 'Sin descripción'],
