@@ -583,11 +583,14 @@
     display: flex;
     gap: 4px;
     overflow-x: auto;
+    overscroll-behavior-inline: contain;
     padding-bottom: 2px;
+    scrollbar-width: thin;
   }
 
   .home-sidebar__link {
-    min-height: 34px;
+    min-height: 44px;
+    flex: 0 0 auto;
     gap: 6px;
     padding: 0 8px;
     white-space: nowrap;
@@ -647,12 +650,12 @@
 }
 
 @media (max-width: 480px) {
-  .home-sidebar__link {
-    font-size: 0;
-  }
-
   .home-sidebar__icon {
     font-size: 16px;
+  }
+
+  .home-sidebar__text {
+    font-size: 10px;
   }
 
   .home-welcome {
@@ -664,7 +667,6 @@
   }
 
   .home-action {
-    min-height: 34px;
     padding: 0 9px;
     font-size: 10px;
   }

@@ -128,13 +128,19 @@ form,
     -webkit-text-size-adjust: 100%;
   }
 
-  button,
-  input,
-  textarea,
-  select,
-  .home-action,
-  [class*="__button"] {
+  main button:not([hidden]),
+  main input:not([type="checkbox"]):not([type="radio"]):not([type="hidden"]),
+  main select:not([multiple]),
+  main textarea:not([readonly]),
+  main a[class*="button"],
+  main a[class*="action"] {
     min-height: 44px;
+  }
+
+  main button:not([hidden]),
+  main a[class*="button"],
+  main a[class*="action"] {
+    min-width: 44px;
   }
 
   .home-topbar {
