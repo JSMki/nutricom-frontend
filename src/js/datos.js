@@ -1301,22 +1301,27 @@ function normalizarUsuarioDirectorio(usuario) {
         username: nombreUsuario,
         nombre: perfil.nombre ?? perfil.name ?? nombreUsuario,
         correo: perfil.correo ?? perfil.email ?? '',
-        telefono: perfil.telefono ?? '',
-        estado: perfil.estado ?? 'Activo',
-        rol: perfil.rol ?? perfil.role ?? '',
+        telefono: perfil.telefono ?? null,
+        estado: String(perfil.estado ?? 'activo').toLocaleLowerCase('es-MX'),
+        rol: String(perfil.rol ?? perfil.role ?? '').toLocaleLowerCase('es-MX'),
         color: 'green',
     };
 }
 
 function normalizarDatosUsuario(datos) {
-    return {
-        nombreUsuario: String(datos?.nombreUsuario ?? '').trim(),
-        correo: String(datos?.correo ?? '').trim(),
-        password: String(datos?.password ?? ''),
-        telefono: String(datos?.telefono ?? '').trim(),
-        estado: String(datos?.estado ?? '').trim(),
-        rol: String(datos?.rol ?? '').trim(),
-    };
+    const campos = ['nombreUsuario', 'correo', 'password', 'telefono', 'estado', 'rol'];
+    return Object.fromEntries(
+        campos
+            .filter(campo => Object.hasOwn(datos ?? {}, campo))
+            .map(campo => [
+                campo,
+                campo === 'telefono' && datos[campo] === null
+                    ? null
+                    : campo === 'password'
+                        ? String(datos[campo] ?? '')
+                        : String(datos[campo] ?? '').trim(),
+            ]),
+    );
 }
 
 export async function obtenerDirectorioUsuarios() {
@@ -1338,7 +1343,10 @@ export async function obtenerUsuarioDirectorio(id) {
 }
 
 export async function agregarUsuarioDirectorio(nuevoUsuario) {
-    return api.post('/api/usuarios', normalizarDatosUsuario(nuevoUsuario));
+    const datos = normalizarDatosUsuario(nuevoUsuario);
+    if (!datos.telefono) delete datos.telefono;
+    if (!datos.rol) delete datos.rol;
+    return api.post('/api/usuarios', datos);
 }
 
 export async function actualizarUsuarioDirectorio(id, usuario) {

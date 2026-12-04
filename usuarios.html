@@ -113,34 +113,35 @@
                 <div class="usuarios-modal__form-row">
                     <div class="usuarios-modal__field">
                         <label for="u-username">Nombre de usuario</label>
-                        <input type="text" id="u-username" autocomplete="username" required>
+                        <input type="text" id="u-username" autocomplete="username" maxlength="100" required>
                     </div>
                     <div class="usuarios-modal__field">
                         <label for="u-correo">Correo electrónico</label>
-                        <input type="email" id="u-correo" autocomplete="email" required>
+                        <input type="email" id="u-correo" autocomplete="email" maxlength="120" required>
+                        <small class="usuarios-modal__field-error" id="u-correo-error" role="alert"></small>
                     </div>
                 </div>
                 <div class="usuarios-modal__field">
-                    <label for="u-password">Contraseña (requerida para guardar)</label>
-                    <input type="password" id="u-password" autocomplete="new-password" required>
-                    <small>Al editar, escribe la contraseña que se guardará para esta cuenta.</small>
+                    <label for="u-password">Contraseña</label>
+                    <input type="password" id="u-password" autocomplete="new-password" minlength="6" maxlength="72" required>
+                    <small id="u-password-ayuda">La contraseña se enviará al backend para que la proteja.</small>
                 </div>
                 <div class="usuarios-modal__form-row">
                     <div class="usuarios-modal__field">
                         <label for="u-telefono">Teléfono</label>
-                        <input type="tel" id="u-telefono" autocomplete="tel" required>
+                        <input type="tel" id="u-telefono" autocomplete="tel" maxlength="20">
                     </div>
                     <div class="usuarios-modal__field">
                         <label for="u-estado">Estado</label>
                         <select id="u-estado">
-                            <option value="Activo">Activo</option>
-                            <option value="Inactivo">Inactivo</option>
+                            <option value="activo">Activo</option>
+                            <option value="inactivo">Inactivo</option>
                         </select>
                     </div>
                 </div>
                 <div class="usuarios-modal__field">
                     <label for="u-rol">Rol</label>
-                    <select id="u-rol" required>
+                    <select id="u-rol">
                         <option value="admin">Administrador</option>
                         <option value="comercio">Comercio</option>
                         <option value="beneficiario">Beneficiario</option>

@@ -7,6 +7,7 @@ import {
     eliminarUsuarioDirectorio,
     crearSolicitudApoyo,
 } from './datos.js';
+import { ApiError } from './api.js';
 
 // El perfil se carga desde la sesión en main.js
 const sidebarToggle = document.getElementById('toggle-sidebar-btn');
@@ -22,10 +23,13 @@ sidebarToggle?.addEventListener('click', () => {
 // Directorio, renderizado de tabla y buscador en tiempo real
 let listaUsuarios = [];
 let usuarioEditandoId = null;
+let datosOriginalesUsuario = null;
 
 function mostrarError(error) {
     const aviso = document.getElementById('usuarios-error');
-    aviso.textContent = error instanceof Error ? error.message : 'No se pudo completar la operación.';
+    aviso.textContent = error instanceof ApiError && error.status === 409
+        ? 'No se puede eliminar este usuario porque tiene registros relacionados.'
+        : error instanceof Error ? error.message : 'No se pudo completar la operación.';
     aviso.hidden = false;
 }
 
@@ -126,7 +130,7 @@ function renderizarTabla() {
         const estadoVal = u.estado || 'Activo';
         const estaActivo = String(estadoVal).toLocaleLowerCase('es-MX') === 'activo';
         badge.className = `usuarios-page__badge ${estaActivo ? 'usuarios-page__badge--active' : 'usuarios-page__badge--inactive'}`;
-        badge.textContent = estadoVal;
+        badge.textContent = estaActivo ? 'Activo' : 'Inactivo';
         tdEstado.appendChild(badge);
 
         // Columna Acciones
@@ -134,16 +138,20 @@ function renderizarTabla() {
         const actionsWrap = document.createElement('div');
         actionsWrap.className = 'usuarios-page__row-actions';
 
-        const btnSol = document.createElement('button');
-        btnSol.type = 'button';
-        btnSol.className = 'usuarios-page__icon-button';
-        btnSol.title = 'Hacer solicitud para este usuario';
-        btnSol.textContent = '＋';
-        btnSol.addEventListener('click', () => {
-            document.getElementById('s-titular').value = u.username;
-            document.getElementById('s-integrantes').value = u.integrantes || 1;
-            document.getElementById('modal-solicitud').hidden = false;
-        });
+        if (String(u.rol).toLocaleLowerCase('es-MX') === 'beneficiario') {
+            const btnSol = document.createElement('button');
+            btnSol.type = 'button';
+            btnSol.className = 'usuarios-page__icon-button';
+            btnSol.title = 'Hacer solicitud para este beneficiario';
+            btnSol.setAttribute('aria-label', `Hacer solicitud para ${u.username}`);
+            btnSol.textContent = '＋';
+            btnSol.addEventListener('click', () => {
+                document.getElementById('s-titular').value = u.username;
+                document.getElementById('s-integrantes').value = u.integrantes || 1;
+                document.getElementById('modal-solicitud').hidden = false;
+            });
+            actionsWrap.appendChild(btnSol);
+        }
 
         const btnEdit = document.createElement('button');
         btnEdit.type = 'button';
@@ -169,7 +177,7 @@ function renderizarTabla() {
             }
         });
 
-        actionsWrap.append(btnSol, btnEdit, btnDel);
+        actionsWrap.append(btnEdit, btnDel);
         tdAcciones.appendChild(actionsWrap);
 
         tr.append(tdCuenta, tdTelefono, tdRol, tdEstado, tdAcciones);
@@ -200,10 +208,61 @@ const feedbackFormularioUsuario = document.getElementById('usuario-form-feedback
 const botonGuardarUsuario = document.getElementById('btn-guardar-usuario');
 
 function mostrarErrorFormularioUsuario(error) {
-    feedbackFormularioUsuario.textContent = error instanceof Error
-        ? error.message
-        : 'No se pudo guardar el usuario.';
+    const correo = document.getElementById('u-correo');
+    if (error instanceof ApiError && error.status === 409) {
+        correo.setCustomValidity('Este correo ya está registrado.');
+        document.getElementById('u-correo-error').textContent = 'Este correo ya está registrado.';
+        feedbackFormularioUsuario.textContent = 'El correo ya está registrado. Usa otro correo e inténtalo de nuevo.';
+    } else if (error instanceof ApiError && error.status === 404) {
+        feedbackFormularioUsuario.textContent = 'El usuario ya no existe. Actualiza la lista e inténtalo de nuevo.';
+    } else {
+        feedbackFormularioUsuario.textContent = error instanceof Error
+            ? error.message
+            : 'No se pudo guardar el usuario.';
+    }
     feedbackFormularioUsuario.hidden = false;
+}
+
+function configurarCamposUsuario(esEdicion) {
+    document.getElementById('u-username').required = !esEdicion;
+    document.getElementById('u-correo').required = !esEdicion;
+    document.getElementById('u-password').required = !esEdicion;
+    document.getElementById('u-telefono').required = false;
+    document.getElementById('u-estado').required = !esEdicion;
+    document.getElementById('u-rol').required = false;
+
+    const etiquetaPassword = document.querySelector('label[for="u-password"]');
+    const ayudaPassword = document.getElementById('u-password-ayuda');
+    etiquetaPassword.textContent = esEdicion ? 'Nueva contraseña (opcional)' : 'Contraseña';
+    ayudaPassword.textContent = esEdicion
+        ? 'Déjala vacía si no quieres cambiar la contraseña.'
+        : 'La contraseña se enviará al backend para que la proteja.';
+}
+
+function obtenerCambiosUsuario() {
+    const valoresFormulario = {
+        nombreUsuario: document.getElementById('u-username').value.trim(),
+        correo: document.getElementById('u-correo').value.trim(),
+        telefono: document.getElementById('u-telefono').value.trim(),
+        estado: document.getElementById('u-estado').value,
+        rol: document.getElementById('u-rol').value,
+    };
+    const cambios = {
+        nombreUsuario: valoresFormulario.nombreUsuario || datosOriginalesUsuario.nombreUsuario,
+        correo: valoresFormulario.correo || datosOriginalesUsuario.correo,
+        telefono: valoresFormulario.telefono || null,
+        estado: valoresFormulario.estado || datosOriginalesUsuario.estado,
+        rol: valoresFormulario.rol || datosOriginalesUsuario.rol,
+    };
+    const password = document.getElementById('u-password').value;
+    if (password) cambios.password = password;
+    return cambios;
+}
+
+function hayCambiosUsuario(usuario) {
+    return Object.entries(datosOriginalesUsuario).some(
+        ([campo, valor]) => (usuario[campo] ?? null) !== (valor ?? null),
+    ) || Boolean(usuario.password);
 }
 
 async function abrirFormularioUsuario(id = null) {
@@ -211,7 +270,9 @@ async function abrirFormularioUsuario(id = null) {
     feedbackFormularioUsuario.hidden = true;
     feedbackFormularioUsuario.textContent = '';
     usuarioEditandoId = id;
+    datosOriginalesUsuario = null;
     formUsuario.reset();
+    configurarCamposUsuario(id !== null);
     document.getElementById('titulo-modal-user').textContent = id === null
         ? 'Agregar nuevo usuario'
         : 'Editar usuario';
@@ -223,11 +284,20 @@ async function abrirFormularioUsuario(id = null) {
         botonGuardarUsuario.textContent = 'Cargando usuario...';
         try {
             const usuario = await obtenerUsuarioDirectorio(id);
-            document.getElementById('u-username').value = usuario.username;
-            document.getElementById('u-correo').value = usuario.correo;
-            document.getElementById('u-telefono').value = usuario.telefono;
-            document.getElementById('u-estado').value = usuario.estado;
-            document.getElementById('u-rol').value = usuario.rol;
+            datosOriginalesUsuario = {
+                nombreUsuario: usuario.username ?? '',
+                correo: usuario.correo ?? '',
+                telefono: usuario.telefono ?? null,
+                estado: usuario.estado ?? '',
+                rol: usuario.rol ?? '',
+            };
+            document.getElementById('u-username').value = datosOriginalesUsuario.nombreUsuario;
+            document.getElementById('u-correo').value = datosOriginalesUsuario.correo;
+            document.getElementById('u-telefono').value = datosOriginalesUsuario.telefono ?? '';
+            document.getElementById('u-estado').value = datosOriginalesUsuario.estado;
+            document.getElementById('u-rol').value = datosOriginalesUsuario.rol;
+            document.getElementById('u-correo-error').textContent = '';
+            document.getElementById('u-correo').setCustomValidity('');
         } catch (error) {
             mostrarErrorFormularioUsuario(error);
         } finally {
@@ -241,11 +311,19 @@ async function abrirFormularioUsuario(id = null) {
     if (id !== null && feedbackFormularioUsuario.hidden === false) {
         botonGuardarUsuario.disabled = true;
     }
+
 }
 
 document.getElementById('btn-abrir-usuario')?.addEventListener('click', () => abrirFormularioUsuario());
 document.getElementById('btn-cerrar-user')?.addEventListener('click', () => { if (modalUser) modalUser.hidden = true; });
 document.getElementById('btn-cancel-user')?.addEventListener('click', () => { if (modalUser) modalUser.hidden = true; });
+document.getElementById('u-correo')?.addEventListener('input', evento => {
+    evento.currentTarget.setCustomValidity('');
+    document.getElementById('u-correo-error').textContent = '';
+});
+document.getElementById('u-password')?.addEventListener('input', evento => {
+    evento.currentTarget.setCustomValidity('');
+});
 
 document.getElementById('btn-abrir-solicitud')?.addEventListener('click', () => { if (modalSol) modalSol.hidden = false; });
 document.getElementById('btn-cerrar-sol')?.addEventListener('click', () => { if (modalSol) modalSol.hidden = true; });
@@ -254,26 +332,44 @@ document.getElementById('btn-cancel-sol')?.addEventListener('click', () => { if 
 // 5. Formularios de envío
 formUsuario?.addEventListener('submit', async (e) => {
     e.preventDefault();
-    if (!formUsuario.reportValidity()) {
-        feedbackFormularioUsuario.textContent = usuarioEditandoId === null
-            ? 'Completa todos los campos obligatorios antes de crear el usuario.'
-            : 'Completa todos los campos obligatorios. La API también requiere una contraseña para guardar cambios.';
+    document.getElementById('u-correo').setCustomValidity('');
+    if (usuarioEditandoId === null && !formUsuario.reportValidity()) {
+        feedbackFormularioUsuario.textContent = 'Completa todos los campos obligatorios antes de crear el usuario.';
         feedbackFormularioUsuario.hidden = false;
         return;
     }
 
-    const usuario = {
-        nombreUsuario: document.getElementById('u-username').value.trim(),
-        correo: document.getElementById('u-correo').value.trim(),
-        password: document.getElementById('u-password').value,
-        telefono: document.getElementById('u-telefono').value.trim(),
-        estado: document.getElementById('u-estado').value,
-        rol: document.getElementById('u-rol').value,
-    };
+    const usuario = usuarioEditandoId === null
+        ? {
+            nombreUsuario: document.getElementById('u-username').value.trim(),
+            correo: document.getElementById('u-correo').value.trim(),
+            password: document.getElementById('u-password').value,
+            telefono: document.getElementById('u-telefono').value.trim(),
+            estado: document.getElementById('u-estado').value,
+            rol: document.getElementById('u-rol').value,
+        }
+        : obtenerCambiosUsuario();
+
+    const campoPassword = document.getElementById('u-password');
+    campoPassword.setCustomValidity(
+        usuarioEditandoId !== null
+            && campoPassword.value
+            && !campoPassword.checkValidity()
+            ? 'La nueva contraseña debe tener entre 6 y 72 caracteres.'
+            : '',
+    );
+    if (usuarioEditandoId !== null && !formUsuario.reportValidity()) return;
+
+    if (usuarioEditandoId !== null && !hayCambiosUsuario(usuario)) {
+        feedbackFormularioUsuario.textContent = 'No hay cambios para guardar. Modifica un campo antes de continuar.';
+        feedbackFormularioUsuario.hidden = false;
+        return;
+    }
 
     botonGuardarUsuario.disabled = true;
     botonGuardarUsuario.textContent = 'Guardando...';
     feedbackFormularioUsuario.hidden = true;
+    document.getElementById('u-correo-error').textContent = '';
     try {
         limpiarError();
         if (usuarioEditandoId === null) {
@@ -284,6 +380,7 @@ formUsuario?.addEventListener('submit', async (e) => {
         if (modalUser) modalUser.hidden = true;
         formUsuario.reset();
         usuarioEditandoId = null;
+        datosOriginalesUsuario = null;
         await cargarDirectorio();
     } catch (error) {
         mostrarErrorFormularioUsuario(error);

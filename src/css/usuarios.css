@@ -333,6 +333,10 @@
   line-height: 1.4;
 }
 
+.usuarios-modal__field-error {
+  color: #b42318;
+}
+
 .usuarios-modal__close {
   border: 0;
   background: transparent;

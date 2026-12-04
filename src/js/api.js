@@ -39,11 +39,19 @@ async function request(method, ruta, datos, token = obtenerToken()) {
 
     if (!respuesta.ok) {
         const mensaje = contenido?.message
-            ?? (respuesta.status === 401
-                ? 'Correo o contraseña incorrectos.'
-                : respuesta.status === 403
-                    ? 'Tu cuenta no tiene permiso para realizar esta acción.'
-                    : `Error ${respuesta.status}`)
+            ?? contenido?.mensaje
+            ?? contenido?.error
+            ?? (respuesta.status === 400
+                ? 'Los datos enviados no son válidos. Revísalos e inténtalo de nuevo.'
+                : respuesta.status === 401
+                    ? 'Correo o contraseña incorrectos.'
+                    : respuesta.status === 403
+                        ? 'Tu cuenta no tiene permiso para realizar esta acción.'
+                        : respuesta.status === 404
+                            ? 'No se encontró el recurso solicitado.'
+                            : respuesta.status === 409
+                                ? 'La solicitud entra en conflicto con un registro existente.'
+                                : `Error ${respuesta.status}`)
         throw new ApiError(mensaje, respuesta.status)
     }
     return contenido
