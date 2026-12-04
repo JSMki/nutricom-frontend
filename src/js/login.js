@@ -37,7 +37,8 @@ formulario.addEventListener('submit', async evento => {
             throw new Error('El usuario no tiene un rol válido para acceder al sistema.');
         }
 
-        guardarSesion(sesion.token, sesion.user);
+        const recordar = formulario.elements.namedItem('recordar')?.checked ?? true;
+        guardarSesion(sesion.token, sesion.user, recordar);
         window.location.replace('./home.html');
     } catch (error) {
         mensajeError.textContent = error instanceof Error

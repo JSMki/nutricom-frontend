@@ -4,6 +4,7 @@ import {
     crearAlimento,
     obtenerAlimento,
     obtenerCategorias,
+    obtenerUnidades,
 } from './datos.js';
 
 const params = new URLSearchParams(window.location.search);
@@ -11,8 +12,9 @@ const id = params.get('id');
 const form = document.getElementById('food-form');
 const errorMessage = document.getElementById('food-form-error');
 const categorySelect = document.getElementById('food-category');
-const [categorias, alimento] = await Promise.all([
+const [categorias, unidades, alimento] = await Promise.all([
     obtenerCategorias(),
+    obtenerUnidades(),
     id ? obtenerAlimento(id) : Promise.resolve(null),
 ]);
 
@@ -33,6 +35,14 @@ categorias
         option.textContent = categoria.nombre_categoria;
         categorySelect.append(option);
     });
+
+const unitSelect = form.elements.namedItem('unidad_medida');
+for (const unidad of unidades) {
+    const option = document.createElement('option');
+    option.value = unidad.nombre_unidad;
+    option.textContent = unidad.nombre_unidad;
+    unitSelect.append(option);
+}
 
 if (id && !alimento) {
     errorMessage.textContent = `No existe un alimento con el identificador "${id}".`;

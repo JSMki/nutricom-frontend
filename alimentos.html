@@ -30,11 +30,11 @@
                 <strong class="foods-page__stat-value" id="foods-total">0</strong>
             </article>
             <article class="foods-page__stat">
-                <span class="foods-page__stat-label">Disponibles</span>
+                <span class="foods-page__stat-label">Activos</span>
                 <strong class="foods-page__stat-value foods-page__stat-value--available" id="foods-available">0</strong>
             </article>
             <article class="foods-page__stat">
-                <span class="foods-page__stat-label">Agotados</span>
+                <span class="foods-page__stat-label">Inactivos</span>
                 <strong class="foods-page__stat-value foods-page__stat-value--empty" id="foods-empty">0</strong>
             </article>
             <article class="foods-page__stat">
@@ -69,8 +69,8 @@
                     <span class="sr-only">Filtrar por estado</span>
                     <select id="foods-status-filter">
                         <option value="">Todos los estados</option>
-                        <option value="disponible">Disponible</option>
-                        <option value="agotado">Agotado</option>
+                        <option value="activo">Activo</option>
+                        <option value="inactivo">Inactivo</option>
                     </select>
                 </label>
                 <span class="foods-page__filter-count" id="foods-filter-count" aria-live="polite">0 filtros</span>
@@ -130,19 +130,13 @@
                         <span>Unidad de medida <span aria-hidden="true">*</span></span>
                         <select name="unidad_medida" required>
                             <option value="">Selecciona una unidad</option>
-                            <option value="Kilogramo">Kilogramo</option>
-                            <option value="Gramo">Gramo</option>
-                            <option value="Litro">Litro</option>
-                            <option value="Mililitro">Mililitro</option>
-                            <option value="Pieza">Pieza</option>
-                            <option value="Porción">Porción</option>
                         </select>
                     </label>
                     <label class="foods-modal__field">
                         <span>Estado <span aria-hidden="true">*</span></span>
                         <select name="estado" required>
-                            <option value="disponible">Disponible</option>
-                            <option value="agotado">Agotado</option>
+                            <option value="activo">Activo</option>
+                            <option value="inactivo">Inactivo</option>
                         </select>
                     </label>
                     <label class="foods-modal__field">

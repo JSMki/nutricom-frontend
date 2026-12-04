@@ -1,6 +1,4 @@
-import { usuarioAutenticado } from './main.js';
 import {
-    ORGANIZACION_ACTUAL,
     marcarEntregaEntregada,
     obtenerEntregas,
     programarEntrega,
@@ -21,13 +19,6 @@ const botonProgramar = document.getElementById('delivery-schedule-button');
 const botonCompletar = document.getElementById('delivery-mark-complete');
 const dialogoConfirmacion = document.getElementById('delivery-confirm');
 const botonConfirmar = document.getElementById('delivery-confirm-button');
-const idOrganizacion = Number(
-    usuarioAutenticado?.id_organizacion
-    ?? usuarioAutenticado?.idOrganizacion
-    ?? usuarioAutenticado?.organizacion?.id_organizacion
-    ?? usuarioAutenticado?.organizacion?.id
-    ?? ORGANIZACION_ACTUAL.id_organizacion,
-);
 let entregas = [];
 let entregaActual = null;
 let estadoCarga = 'cargando';
@@ -214,7 +205,7 @@ async function cargarEntregas() {
     estadoCarga = 'cargando';
     renderizar();
     try {
-        entregas = await obtenerEntregas(idOrganizacion);
+        entregas = await obtenerEntregas();
         estadoCarga = 'listo';
         renderizar();
     } catch (error) {
@@ -235,7 +226,7 @@ formulario.addEventListener('submit', async evento => {
     if (!entregaActual || !formulario.reportValidity()) return;
     botonProgramar.disabled = true;
     try {
-        await programarEntrega(entregaActual.id_entrega, idOrganizacion, {
+        await programarEntrega(entregaActual.id_entrega, {
             fecha_entrega: formulario.elements.namedItem('fecha_entrega').value,
             responsable: formulario.elements.namedItem('responsable').value,
             observaciones: formulario.elements.namedItem('observaciones').value,
@@ -255,10 +246,10 @@ botonConfirmar.addEventListener('click', async () => {
     if (!entregaActual) return;
     botonConfirmar.disabled = true;
     try {
-        await marcarEntregaEntregada(entregaActual.id_entrega, idOrganizacion);
+        await marcarEntregaEntregada(entregaActual.id_entrega);
         dialogoConfirmacion.close();
         dialogo.close();
-        establecerFeedback('Entrega registrada. Las cantidades se descontaron del inventario.');
+        establecerFeedback('La entrega quedó completada.');
         await cargarEntregas();
     } catch (error) {
         dialogoConfirmacion.close();

@@ -4,6 +4,7 @@ import {
     actualizarAlergiaBeneficiario,
     eliminarPreferenciaBeneficiario,
     obtenerAlergiasBeneficiario,
+    obtenerCatalogosBeneficiario,
     obtenerPreferenciasBeneficiario,
 } from './datos.js';
 
@@ -70,7 +71,7 @@ function renderizarPreferencias() {
         tarjeta.append(
             encabezado,
             crearTexto('p', '', preferencia.descripcion),
-            crearTexto('p', 'bienestar-page__preference-applies', preferencia.aplica_a),
+            crearTexto('p', 'bienestar-page__preference-applies', preferencia.observaciones || 'Sin observaciones'),
         );
         preferenciasLista.appendChild(tarjeta);
     }
@@ -147,6 +148,15 @@ document.getElementById('preferencia-add').addEventListener('click', () => {
     dialogo.showModal();
 });
 
+async function cargarCatalogoPreferencias() {
+    const selector = formulario.elements.namedItem('idTipoPreferencia');
+    const catalogos = await obtenerCatalogosBeneficiario();
+    selector.replaceChildren(new Option('Selecciona una preferencia', ''));
+    for (const tipo of catalogos.tiposPreferencia) {
+        selector.append(new Option(tipo.nombre, String(tipo.id)));
+    }
+}
+
 document.getElementById('preferencia-dialog-close').addEventListener('click', () => dialogo.close());
 document.getElementById('preferencia-dialog-cancel').addEventListener('click', () => dialogo.close());
 
@@ -158,9 +168,9 @@ formulario.addEventListener('submit', async evento => {
     const datos = new FormData(formulario);
     try {
         await agregarPreferenciaBeneficiario({
-            nombre: datos.get('nombre'),
+            idTipoPreferencia: datos.get('idTipoPreferencia'),
             descripcion: datos.get('descripcion'),
-            aplica_a: datos.get('aplica_a'),
+            observaciones: datos.get('observaciones'),
         });
         await recargarDatos();
         dialogo.close();
@@ -171,6 +181,7 @@ formulario.addEventListener('submit', async evento => {
 });
 
 try {
+    await cargarCatalogoPreferencias();
     await recargarDatos();
 } catch (error) {
     mostrarError(error instanceof Error ? error.message : 'No se pudieron cargar las preferencias y alergias.');

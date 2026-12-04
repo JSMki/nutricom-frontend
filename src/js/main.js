@@ -1,4 +1,4 @@
-import { api } from './api.js';
+import { ApiError, api } from './api.js';
 import { cerrarSesion, obtenerToken, obtenerUsuario } from './sesion.js';
 import { normalizarRol, puedeEntrar, rolesValidos } from './permisos.js';
 
@@ -67,6 +67,11 @@ function configurarNavegacion(rol) {
         }
     });
 
+    if (rol === 'admin') {
+        document.querySelector('.home-sidebar__link[href="./home.html#organization-profile"]')
+            ?.closest('.home-sidebar__item')?.remove();
+    }
+
     const paginaActual = obtenerPaginaActual();
     const destinosPorDetalle = {
         'alimento-detalle': 'alimentos',
@@ -77,9 +82,9 @@ function configurarNavegacion(rol) {
         entregas: 'entregas',
     };
     const destinoActivo = destinosPorDetalle[paginaActual] ?? paginaActual;
-    const enlaceActivo = document.querySelector(
-        `.home-sidebar__link[href="./${destinoActivo}.html"]`,
-    );
+    const enlaceActivo = window.location.hash === '#organization-profile'
+        ? document.querySelector('.home-sidebar__link[href="./home.html#organization-profile"]')
+        : document.querySelector(`.home-sidebar__link[href="./${destinoActivo}.html"]`);
 
     document.querySelectorAll('.home-sidebar__link[aria-current="page"]').forEach(enlace => {
         enlace.removeAttribute('aria-current');
@@ -136,7 +141,31 @@ async function inicializarAutenticacion() {
         return esperarRedireccion();
     }
 
-    if (!puedeEntrar(obtenerPaginaActual(), rol)) {
+    let estadoOrganizacion = 'activo';
+    if (rol === 'organizacion') {
+        try {
+            const respuestaPerfil = await api.get('/api/organizaciones/mia');
+            const perfil = respuestaPerfil?.organizacion ?? respuestaPerfil?.data ?? respuestaPerfil;
+            const estado = String(perfil?.estado ?? perfil?.status ?? '').trim().toLocaleLowerCase('es-MX');
+            estadoOrganizacion = ['activo', 'active'].includes(estado)
+                ? 'activo'
+                : ['pendiente', 'pending', 'pendiente de validación'].includes(estado)
+                    ? 'pendiente'
+                    : estado;
+        } catch (error) {
+            if (error instanceof ApiError && error.status === 404) {
+                estadoOrganizacion = 'sin_perfil';
+            } else {
+                mostrarError(error instanceof Error
+                    ? error.message
+                    : 'No se pudo validar el perfil de organización.');
+                return esperarRedireccion();
+            }
+        }
+    }
+
+    const paginaActual = obtenerPaginaActual();
+    if (!puedeEntrar(paginaActual, rol)) {
         window.location.replace('./home.html');
         return esperarRedireccion();
     }
@@ -152,6 +181,7 @@ async function inicializarAutenticacion() {
         role: rol,
         rol,
         nombreRol: usuario.nombreRol ?? usuario.roleName ?? etiquetasRoles[rol],
+        estadoOrganizacion,
     };
 }
 
