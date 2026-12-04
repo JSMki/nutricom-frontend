@@ -1,7 +1,6 @@
 import { obtenerToken, cerrarSesion } from './sesion.js'
 
-const API_URL = (import.meta.env.VITE_API_URL || 'https://nutricom-backend.onrender.com')
-    .replace(/\/+$/, '')
+const API_URL = import.meta.env.VITE_API_URL || 'https://nutricom-backend.onrender.com'
 
 export class ApiError extends Error {
     constructor(message, status) {
