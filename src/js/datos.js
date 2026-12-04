@@ -1,4 +1,5 @@
 // src/js/datos.js
+import { api } from './api.js';
 
 const alimentosResumen = [
     { id: 1, nombre: "Manzana Red", cantidad_disponible: 150, estado: "disponible" },
@@ -13,24 +14,6 @@ const beneficiarios = [
 ];
 
 let donaciones = [];
-
-const usuarios = [
-    { id: 1, nombre: "Ana Rodríguez", correo: "ana@nutricomunidad.org", rol: "admin", nombreRol: "Administradora" },
-    { id: 2, nombre: "Carlos Pérez", correo: "carlos@nutricomunidad.org", rol: "coordinador", nombreRol: "Coordinador" },
-    { id: 3, nombre: "Lucía Gómez", correo: "lucia@nutricomunidad.org", rol: "donante", nombreRol: "Donante" }
-];
-
-const usuarioActualId = 2;
-
-export async function obtenerUsuarioActual() {
-    const usuarioActual = usuarios.find(usuario => usuario.id === usuarioActualId);
-
-    if (!usuarioActual) {
-        throw new Error(`No se encontró el usuario simulado con ID ${usuarioActualId}.`);
-    }
-
-    return usuarioActual;
-}
 
 // Función para obtener los widgets del Home
 export async function obtenerResumenDashboard() {
@@ -67,12 +50,6 @@ const comercios = [
     { id_comercio: 1, nombre_comercial: "Abarrotes La Esperanza", razon_social: "Abarrotes La Esperanza S.A.", tipo_comercio: "Abarrotes" },
     { id_comercio: 2, nombre_comercial: "Frutas Don Luis", razon_social: "Luis Hernández", tipo_comercio: "Frutería" },
     { id_comercio: 3, nombre_comercial: "Panadería El Trigal", razon_social: "Panadería El Trigal S. de R.L.", tipo_comercio: "Panadería", telefono: "5551234567", correo: "contacto@eltrigal.example", direccion: "Calle Reforma 24", colonia: "Centro" }
-];
-
-const organizaciones = [
-    { id_organizacion: 1, nombre_organizacion: "Comedor Comunitario San Miguel", tipo_organizacion: "Comedor comunitario", responsable: "María López", estado: "activa" },
-    { id_organizacion: 2, nombre_organizacion: "Banco de Alimentos NutriCom", tipo_organizacion: "Banco de alimentos", responsable: "Jorge Pérez", estado: "activa" },
-    { id_organizacion: 3, nombre_organizacion: "Centro Comunitario Las Flores", tipo_organizacion: "Centro comunitario", responsable: "Lucía Gómez", estado: "activa" }
 ];
 
 const donacionesIniciales = [
@@ -369,17 +346,47 @@ export async function obtenerComercios() {
     return comercios.map(comercio => ({ ...comercio }));
 }
 
+function normalizarOrganizacion(organizacion) {
+    return {
+        ...organizacion,
+        id_organizacion: organizacion.idOrganizacion ?? organizacion.id_organizacion ?? organizacion.id,
+        nombre_organizacion: organizacion.nombreOrganizacion ?? organizacion.nombre_organizacion,
+        tipo_organizacion: organizacion.tipoOrganizacion ?? organizacion.tipo_organizacion,
+    };
+}
+
 export async function obtenerOrganizaciones() {
-    return organizaciones
-        .filter(organizacion => organizacion.estado === "activa")
-        .map(organizacion => ({ ...organizacion }));
+    const respuesta = await api.get('/api/organizaciones');
+    const lista = Array.isArray(respuesta) ? respuesta : respuesta?.data;
+    if (!Array.isArray(lista)) {
+        throw new Error('El servidor devolvió una lista de organizaciones inválida.');
+    }
+    return lista.map(normalizarOrganizacion);
+}
+
+export async function obtenerOrganizacionMia() {
+    const respuesta = await api.get('/api/organizaciones/mia');
+    const organizacion = respuesta?.organizacion ?? respuesta?.data ?? respuesta;
+    if (!organizacion || typeof organizacion !== 'object') {
+        throw new Error('El servidor devolvió un perfil de organización inválido.');
+    }
+    return normalizarOrganizacion(organizacion);
+}
+
+export async function crearOrganizacion(datos, token) {
+    return normalizarOrganizacion(await api.post('/api/organizaciones', datos, token));
+}
+
+export async function actualizarOrganizacionMia(datos) {
+    return normalizarOrganizacion(await api.put('/api/organizaciones/mia', datos));
 }
 
 export async function obtenerDonaciones() {
+    const organizaciones = await obtenerOrganizaciones();
     return donaciones.map(donacion => ({
         ...donacion,
         nombre_comercial: comercios.find(comercio => comercio.id_comercio === donacion.id_comercio)?.nombre_comercial ?? "Comercio no disponible",
-        nombre_organizacion: organizaciones.find(organizacion => organizacion.id_organizacion === donacion.id_organizacion)?.nombre_organizacion ?? null,
+        nombre_organizacion: organizaciones.find(organizacion => Number(organizacion.id_organizacion) === Number(donacion.id_organizacion))?.nombre_organizacion ?? null,
         detalles: detallesDonaciones
             .filter(detalle => detalle.id_donacion === donacion.id_donacion)
             .map(resolverDetalleDonacion)
@@ -499,8 +506,9 @@ export async function reclamarDonacion(id_donacion, id_organizacion) {
     if (donacion.estado !== "disponible" || donacion.id_organizacion != null) {
         throw new Error("Esta donación ya no está disponible para reclamar.");
     }
+    const organizaciones = await obtenerOrganizaciones();
     if (!Number.isInteger(idOrganizacion)
-        || !organizaciones.some(item => item.id_organizacion === idOrganizacion)) {
+        || !organizaciones.some(item => Number(item.id_organizacion) === idOrganizacion)) {
         throw new Error("No se encontró una organización válida para recibir la donación.");
     }
 
@@ -597,8 +605,11 @@ export async function crearDonacion(datos) {
     if (!comercios.some(comercio => comercio.id_comercio === id_comercio)) {
         throw new Error("Selecciona un comercio válido.");
     }
-    if (id_organizacion !== null && !organizaciones.some(organizacion => organizacion.id_organizacion === id_organizacion)) {
-        throw new Error("Selecciona una organización válida o deja la donación sin asignar.");
+    if (id_organizacion !== null) {
+        const organizaciones = await obtenerOrganizaciones();
+        if (!organizaciones.some(organizacion => Number(organizacion.id_organizacion) === id_organizacion)) {
+            throw new Error("Selecciona una organización válida o deja la donación sin asignar.");
+        }
     }
     const [anio, mes, dia] = fecha_donacion.split("-").map(Number);
     const fechaValidada = new Date(Date.UTC(anio, mes - 1, dia));
@@ -797,136 +808,64 @@ export async function actualizarAlergiaBeneficiario(id, declarada) {
     guardarBienestarBeneficiario({ ...estado, alergias });
 }
 
-const API_BASE_URL = 'http://localhost:8080/api';
-const claveCuentasRegistradas = 'nutricom.cuentas-registradas';
-
-let usuariosExtrasMemoria = [
-    { id: 4, username: 'rgarcia', nombre: 'Roberto García Pérez', correo: 'roberto.g@email.com', integrantes: 2, colonia: 'La Esperanza', estado: 'Inactivo', color: 'blue' }
-];
-
-function obtenerCuentasRegistradas() {
-    if (typeof localStorage === 'undefined') {
-        throw new Error('El registro de cuentas requiere almacenamiento local del navegador.');
-    }
-
-    const guardadas = localStorage.getItem(claveCuentasRegistradas);
-    if (guardadas === null) return [];
-
-    const cuentas = JSON.parse(guardadas);
-    if (!Array.isArray(cuentas)) {
-        throw new Error('Las cuentas registradas localmente tienen un formato inválido.');
-    }
-    return cuentas;
-}
-
-function obtenerPerfilesRegistrados() {
-    return obtenerCuentasRegistradas().map(cuenta => {
-        const { contraseña_hash, ...perfil } = cuenta;
-        return perfil;
-    });
-}
-
-async function hashContraseña(contraseña) {
-    if (!globalThis.crypto?.subtle) {
-        throw new Error('No se puede proteger la contraseña en este navegador. Abre el sitio en una conexión segura.');
-    }
-
-    const sal = crypto.getRandomValues(new Uint8Array(16));
-    const clave = await crypto.subtle.importKey(
-        'raw',
-        new TextEncoder().encode(contraseña),
-        'PBKDF2',
-        false,
-        ['deriveBits'],
-    );
-    const derivado = await crypto.subtle.deriveBits(
-        { name: 'PBKDF2', hash: 'SHA-256', salt: sal, iterations: 100_000 },
-        clave,
-        256,
-    );
-    const hexadecimal = bytes => Array.from(bytes, byte => byte.toString(16).padStart(2, '0')).join('');
-    return `pbkdf2-sha256$100000$${hexadecimal(sal)}$${hexadecimal(new Uint8Array(derivado))}`;
-}
-
 export async function registrarCuenta(datos) {
     const tiposValidos = ['beneficiario', 'comercio', 'organizacion'];
     const tipoCuenta = String(datos?.tipoCuenta ?? '').trim();
     const nombre = String(datos?.nombre ?? '').trim();
     const apellido = String(datos?.apellido ?? '').trim();
-    const telefono = String(datos?.telefono ?? '').trim();
-    const username = String(datos?.username ?? '').trim();
     const correo = String(datos?.correo ?? '').trim().toLocaleLowerCase('es-MX');
     const contraseña = String(datos?.contraseña ?? '');
     const aceptaPrivacidad = datos?.aceptaPrivacidad === 'on' || datos?.aceptaPrivacidad === true;
-    const colonia = String(datos?.colonia ?? '').trim();
     const direccion = String(datos?.direccion ?? '').trim();
 
     if (!tiposValidos.includes(tipoCuenta)) throw new Error('Selecciona un tipo de cuenta válido.');
-    if (!nombre || !apellido || !telefono || !username || !correo || !colonia || !direccion) {
+    if (!nombre || !apellido || !correo) {
         throw new Error('Completa todos los campos obligatorios.');
     }
     if (contraseña.length < 8) throw new Error('La contraseña debe tener al menos 8 caracteres.');
     if (!aceptaPrivacidad) throw new Error('Acepta el aviso de privacidad y los términos de uso.');
 
-    const cuentas = obtenerCuentasRegistradas();
-    const correoExistente = [...usuarios, ...cuentas].some(
-        usuario => String(usuario.correo ?? '').toLocaleLowerCase('es-MX') === correo,
-    );
-    if (correoExistente) throw new Error('Ya existe una cuenta registrada con ese correo electrónico.');
-    const usernameNormalizado = username.toLocaleLowerCase('es-MX');
-    const usernameExistente = [...usuarios, ...usuariosExtrasMemoria, ...cuentas].some(usuario =>
-        String(usuario.username ?? usuario.correo?.split('@')[0] ?? '').toLocaleLowerCase('es-MX') === usernameNormalizado,
-    );
-    if (usernameExistente) {
-        throw new Error('Ese nombre de usuario ya está registrado.');
-    }
-
-    const extrasTipo = tipoCuenta === 'beneficiario'
-        ? {
-            integrantes: Number(datos.integrantes),
-            numero_integrantes: Number(datos.integrantes),
-        }
-        : tipoCuenta === 'comercio'
-            ? {
-                nombre_comercial: String(datos.nombreComercial ?? '').trim(),
-                tipo_comercio: String(datos.tipoComercio ?? '').trim(),
-            }
-            : {
-                nombre_organizacion: String(datos.nombreOrganizacion ?? '').trim(),
-                tipo_organizacion: String(datos.tipoOrganizacion ?? '').trim(),
-            };
-    if (Object.values(extrasTipo).some(valor => typeof valor === 'string' && !valor)
-        || ('integrantes' in extrasTipo && (!Number.isInteger(extrasTipo.integrantes) || extrasTipo.integrantes < 1 || extrasTipo.integrantes > 30))) {
-        throw new Error('Completa los datos de tu tipo de cuenta.');
-    }
-
-    const roles = {
-        beneficiario: 'Familia beneficiaria',
-        comercio: 'Comercio',
-        organizacion: 'Organización',
-    };
-    const cuenta = {
-        id: cuentas.reduce((maximo, usuario) => Math.max(maximo, Number(usuario.id) || 0), 1000) + 1,
-        username,
-        nombre: `${nombre} ${apellido}`,
-        apellido,
-        correo,
-        telefono,
-        colonia,
-        direccion,
-        rol: tipoCuenta,
+    const respuesta = await api.post('/api/auth/registro', {
+        name: `${nombre} ${apellido}`.trim(),
+        email: correo,
+        password: contraseña,
         role: tipoCuenta,
-        nombreRol: roles[tipoCuenta],
-        estado: 'Activo',
-        fecha_registro: new Date().toISOString(),
-        acepta_privacidad: true,
-        fecha_aceptacion_privacidad: new Date().toISOString(),
-        contraseña_hash: await hashContraseña(contraseña),
-        ...extrasTipo,
-    };
-    cuentas.unshift(cuenta);
-    localStorage.setItem(claveCuentasRegistradas, JSON.stringify(cuentas));
-    return obtenerPerfilesRegistrados()[0];
+    }, null);
+
+    if (tipoCuenta === 'organizacion') {
+        const nombreOrganizacion = String(datos?.nombreOrganizacion ?? '').trim();
+        const tipoOrganizacion = String(datos?.tipoOrganizacion ?? '').trim();
+        if (!nombreOrganizacion || !tipoOrganizacion || !direccion) {
+            throw new Error('La cuenta se creó, pero faltan datos para registrar el perfil de organización.');
+        }
+
+        let token = respuesta?.token ?? respuesta?.data?.token;
+        if (!token) {
+            const sesion = await api.post(
+                '/api/auth/login',
+                { email: correo, password: contraseña },
+                null,
+            );
+            token = sesion?.token;
+        }
+        if (typeof token !== 'string' || !token) {
+            throw new Error('La cuenta se creó, pero el servidor no devolvió un token para registrar la organización.');
+        }
+
+        try {
+            await crearOrganizacion({
+                nombreOrganizacion,
+                tipoOrganizacion,
+                responsable: `${nombre} ${apellido}`.trim(),
+                direccion,
+            }, token);
+        } catch (error) {
+            const detalle = error instanceof Error ? ` ${error.message}` : '';
+            throw new Error(`La cuenta se creó, pero no se pudo guardar el perfil de organización.${detalle}`);
+        }
+    }
+
+    return respuesta?.user ?? respuesta?.data?.user ?? respuesta;
 }
 
 const claveSolicitudesGuardadas = 'nutricom.solicitudes';
@@ -1093,9 +1032,6 @@ function resolverEntrega(entrega, solicitudes = obtenerSolicitudesGuardadas()) {
     const solicitud = solicitudes.find(item =>
         Number(item.id_solicitud ?? item.id) === Number(entrega.id_solicitud),
     );
-    const organizacion = organizaciones.find(item =>
-        Number(item.id_organizacion) === Number(entrega.id_organizacion),
-    );
     const beneficiario = obtenerBeneficiario(solicitud?.id_beneficiario);
     return {
         ...entrega,
@@ -1104,7 +1040,7 @@ function resolverEntrega(entrega, solicitudes = obtenerSolicitudesGuardadas()) {
         nombre_beneficiario: beneficiario
             ? `${beneficiario.nombre} ${beneficiario.apellido}`.trim()
             : solicitud?.titular ?? 'Beneficiario no identificado',
-        nombre_organizacion: organizacion?.nombre_organizacion ?? 'Organización no disponible',
+        nombre_organizacion: entrega.nombre_organizacion ?? 'Organización no disponible',
     };
 }
 
@@ -1171,6 +1107,7 @@ export async function obtenerSolicitudesRecibidas() {
 export async function aceptarSolicitud(id_solicitud, id_organizacion) {
     const idSolicitud = Number(id_solicitud);
     const idOrganizacion = Number(id_organizacion);
+    const organizaciones = await obtenerOrganizaciones();
     if (!organizaciones.some(item => Number(item.id_organizacion) === idOrganizacion)) {
         throw new Error('No se encontró una organización válida para aceptar la solicitud.');
     }
@@ -1355,60 +1292,72 @@ export async function marcarEntregaEntregada(id_entrega, id_organizacion) {
     return resolverEntrega(entregaActualizada, solicitudesActualizadas);
 }
 
-export async function obtenerDirectorioUsuarios() {
-    try {
-        const res = await fetch(`${API_BASE_URL}/usuarios`);
-        if (!res.ok) throw new Error('Backend no disponible');
-        return [...await res.json(), ...obtenerPerfilesRegistrados()];
-    } catch (error) {
-        const colores = ['green', 'amber', 'rose', 'blue', 'purple'];
-        const usuariosOriginalesMapeados = usuarios.map((u, index) => ({
-            id: u.id,
-            username: u.correo.split('@')[0],
-            nombre: u.nombre,
-            correo: u.correo,
-            integrantes: u.id === 2 ? 4 : (u.id === 1 ? 3 : 5),
-            colonia: u.id === 1 ? 'San Miguel' : (u.id === 2 ? 'Las Flores' : 'Centro'),
-            estado: 'Activo',
-            color: colores[index % colores.length],
-            nombreRol: u.nombreRol
-        }));
+function normalizarUsuarioDirectorio(usuario) {
+    const { password, contrasenaHash, contraseña_hash, ...perfil } = usuario;
+    const nombreUsuario = perfil.nombreUsuario ?? perfil.username ?? perfil.name ?? '';
+    return {
+        ...perfil,
+        id: perfil.id ?? perfil.idUsuario ?? perfil.id_usuario,
+        username: nombreUsuario,
+        nombre: perfil.nombre ?? perfil.name ?? nombreUsuario,
+        correo: perfil.correo ?? perfil.email ?? '',
+        telefono: perfil.telefono ?? null,
+        estado: String(perfil.estado ?? 'activo').toLocaleLowerCase('es-MX'),
+        rol: String(perfil.rol ?? perfil.role ?? '').toLocaleLowerCase('es-MX'),
+        color: 'green',
+    };
+}
 
-        return [...usuariosOriginalesMapeados, ...usuariosExtrasMemoria, ...obtenerPerfilesRegistrados()];
+function normalizarDatosUsuario(datos) {
+    const campos = ['nombreUsuario', 'correo', 'password', 'telefono', 'estado', 'rol'];
+    return Object.fromEntries(
+        campos
+            .filter(campo => Object.hasOwn(datos ?? {}, campo))
+            .map(campo => [
+                campo,
+                campo === 'telefono' && datos[campo] === null
+                    ? null
+                    : campo === 'password'
+                        ? String(datos[campo] ?? '')
+                        : String(datos[campo] ?? '').trim(),
+            ]),
+    );
+}
+
+export async function obtenerDirectorioUsuarios() {
+    const respuesta = await api.get('/api/usuarios');
+    const lista = Array.isArray(respuesta) ? respuesta : respuesta?.data ?? respuesta?.usuarios;
+    if (!Array.isArray(lista)) {
+        throw new Error('El servidor devolvió una lista de usuarios inválida.');
     }
+    return lista.map(normalizarUsuarioDirectorio);
+}
+
+export async function obtenerUsuarioDirectorio(id) {
+    const respuesta = await api.get(`/api/usuarios/${encodeURIComponent(id)}`);
+    const usuario = respuesta?.usuario ?? respuesta?.data ?? respuesta;
+    if (!usuario || typeof usuario !== 'object') {
+        throw new Error('El servidor devolvió un usuario inválido.');
+    }
+    return normalizarUsuarioDirectorio(usuario);
 }
 
 export async function agregarUsuarioDirectorio(nuevoUsuario) {
-    try {
-        const res = await fetch(`${API_BASE_URL}/usuarios`, {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify(nuevoUsuario)
-        });
-        if (!res.ok) throw new Error('Backend no disponible');
-        return await res.json();
-    } catch (error) {
-        const colores = ['green', 'amber', 'rose', 'blue', 'purple'];
-        const nuevoId = usuariosExtrasMemoria.length ? Math.max(...usuariosExtrasMemoria.map(u => u.id)) + 10 : 10;
-        const creado = {
-            id: nuevoId,
-            ...nuevoUsuario,
-            color: colores[nuevoId % colores.length]
-        };
-        usuariosExtrasMemoria.unshift(creado);
-        return creado;
-    }
+    const datos = normalizarDatosUsuario(nuevoUsuario);
+    if (!datos.telefono) delete datos.telefono;
+    if (!datos.rol) delete datos.rol;
+    return api.post('/api/usuarios', datos);
+}
+
+export async function actualizarUsuarioDirectorio(id, usuario) {
+    return api.put(
+        `/api/usuarios/${encodeURIComponent(id)}`,
+        normalizarDatosUsuario(usuario),
+    );
 }
 
 export async function eliminarUsuarioDirectorio(id) {
-    try {
-        const res = await fetch(`${API_BASE_URL}/usuarios/${id}`, { method: 'DELETE' });
-        return res.ok;
-    } catch (error) {
-        const longitudInicial = usuariosExtrasMemoria.length;
-        usuariosExtrasMemoria = usuariosExtrasMemoria.filter(u => u.id !== Number(id));
-        return usuariosExtrasMemoria.length < longitudInicial;
-    }
+    await api.delete(`/api/usuarios/${encodeURIComponent(id)}`);
 }
 
 export async function crearSolicitudApoyo(solicitud) {
