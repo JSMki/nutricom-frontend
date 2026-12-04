@@ -9,6 +9,32 @@ function normalizarBaseApi(baseUrl) {
 
 const API_URL = normalizarBaseApi(import.meta.env.VITE_API_URL);
 
+function crearUrlApi(ruta) {
+    if (!API_URL) throw new Error('Configura VITE_API_URL para conectar con el backend.');
+    if (typeof ruta !== 'string' || !ruta.startsWith('/api/') || ruta.startsWith('//') || ruta.includes('\\')) {
+        throw new Error('La ruta solicitada no pertenece a la API configurada.');
+    }
+
+    let base;
+    let url;
+    try {
+        base = new URL(API_URL);
+        url = new URL(ruta, base);
+    } catch {
+        throw new Error('La URL del backend no tiene un formato válido.');
+    }
+
+    if (!['http:', 'https:'].includes(base.protocol)
+        || base.username
+        || base.password
+        || url.origin !== base.origin
+        || !url.pathname.startsWith('/api/')) {
+        throw new Error('La ruta solicitada no pertenece al origen de la API configurada.');
+    }
+
+    return url;
+}
+
 export class ApiError extends Error {
     constructor(message, status) {
         super(message)
@@ -18,7 +44,7 @@ export class ApiError extends Error {
 }
 
 async function request(method, ruta, datos, token = obtenerToken()) {
-    if (!API_URL) throw new Error('Configura VITE_API_URL para conectar con el backend.');
+    const url = crearUrlApi(ruta);
 
     const headers = {}
 
@@ -29,7 +55,7 @@ async function request(method, ruta, datos, token = obtenerToken()) {
     let respuesta
 
     try {
-        respuesta = await fetch(`${API_URL}${ruta}`, {
+        respuesta = await fetch(url, {
             method,
             headers,
             body: datos !== undefined ? JSON.stringify(datos) : undefined,
