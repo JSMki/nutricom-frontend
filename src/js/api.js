@@ -1,9 +1,13 @@
 import { obtenerToken, cerrarSesion } from './sesion.js'
 
-const API_URL = (import.meta.env.VITE_API_URL || '')
-    .trim()
-    .replace(/\/+$/, '')
-    .replace(/\/api$/i, '')
+function normalizarBaseApi(baseUrl) {
+    let url = String(baseUrl ?? '').trim();
+    while (url.endsWith('/')) url = url.slice(0, -1);
+    if (url.toLocaleLowerCase().endsWith('/api')) url = url.slice(0, -4);
+    return url;
+}
+
+const API_URL = normalizarBaseApi(import.meta.env.VITE_API_URL);
 
 export class ApiError extends Error {
     constructor(message, status) {
