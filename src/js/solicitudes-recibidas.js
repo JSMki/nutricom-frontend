@@ -1,9 +1,7 @@
 import { usuarioAutenticado } from './main.js';
 import {
-    ORGANIZACION_ACTUAL,
-    aceptarSolicitud,
+    atenderSiguienteSolicitud,
     obtenerSolicitudesRecibidas,
-    rechazarSolicitud,
 } from './datos.js';
 
 const cuerpoTabla = document.getElementById('requests-table-body');
@@ -18,18 +16,8 @@ const detalleAlimentos = document.getElementById('request-detail-foods');
 const entregaInfo = document.getElementById('request-delivery-info');
 const entregaCopy = document.getElementById('request-delivery-copy');
 const detalleFeedback = document.getElementById('request-detail-feedback');
-const accionesDetalle = document.getElementById('request-detail-actions');
-const confirmacionRechazo = document.getElementById('request-reject-confirm');
-const botonAceptar = document.getElementById('request-accept-button');
-const botonRechazar = document.getElementById('request-reject-button');
-const botonConfirmarRechazo = document.getElementById('request-reject-confirm-button');
-const idOrganizacion = Number(
-    usuarioAutenticado?.id_organizacion
-    ?? usuarioAutenticado?.idOrganizacion
-    ?? usuarioAutenticado?.organizacion?.id_organizacion
-    ?? usuarioAutenticado?.organizacion?.id
-    ?? ORGANIZACION_ACTUAL.id_organizacion,
-);
+const botonAtenderSiguiente = document.getElementById('requests-serve-next');
+const organizacionActiva = usuarioAutenticado?.estadoOrganizacion === 'activo';
 let solicitudes = [];
 let solicitudActual = null;
 let estadoCarga = 'cargando';
@@ -71,7 +59,7 @@ function folio(solicitud) {
 
 function estadoClase(estado) {
     const normalizado = normalizar(estado);
-    return ['pendiente', 'aceptada', 'aprobada', 'rechazada', 'entregada'].includes(normalizado)
+    return ['pendiente', 'atendida', 'entregada'].includes(normalizado)
         ? normalizado
         : '';
 }
@@ -132,9 +120,6 @@ function abrirDetalle(solicitud) {
         detalleAlimentos.appendChild(fila);
     }
 
-    const pendiente = normalizar(solicitud.estado) === 'pendiente';
-    accionesDetalle.hidden = !pendiente;
-    confirmacionRechazo.hidden = true;
     detalleFeedback.hidden = true;
     entregaInfo.hidden = !solicitud.entrega;
     if (solicitud.entrega) {
@@ -169,10 +154,8 @@ function renderizar() {
 
     document.getElementById('requests-pending-count').textContent =
         String(solicitudes.filter(item => normalizar(item.estado) === 'pendiente').length);
-    document.getElementById('requests-accepted-count').textContent =
-        String(solicitudes.filter(item => ['aceptada', 'aprobada'].includes(normalizar(item.estado))).length);
-    document.getElementById('requests-rejected-count').textContent =
-        String(solicitudes.filter(item => normalizar(item.estado) === 'rechazada').length);
+    document.getElementById('requests-served-count').textContent =
+        String(solicitudes.filter(item => normalizar(item.estado) !== 'pendiente').length);
     contador.textContent = `${filtradas.length} ${filtradas.length === 1 ? 'solicitud' : 'solicitudes'}`;
     if (!filtradas.length) {
         mostrarMensaje(solicitudes.length ? 'No hay solicitudes que coincidan con los filtros.' : 'No hay solicitudes recibidas por el momento.');
@@ -196,13 +179,6 @@ function renderizar() {
         boton.type = 'button';
         boton.addEventListener('click', () => abrirDetalle(solicitud));
         const acciones = crearElemento('div', 'received-page__row-actions');
-        if (normalizar(solicitud.estado) === 'pendiente') {
-            const aceptar = crearElemento('button', 'received-page__accept-button', 'Aceptar');
-            aceptar.type = 'button';
-            aceptar.setAttribute('aria-label', `Aceptar solicitud ${folio(solicitud)}`);
-            aceptar.addEventListener('click', () => aceptarDesdeLista(solicitud, aceptar));
-            acciones.appendChild(aceptar);
-        }
         acciones.appendChild(boton);
         const celdaPrioridad = document.createElement('td');
         celdaPrioridad.appendChild(prioridad);
@@ -246,70 +222,35 @@ async function cargarSolicitudes() {
     }
 }
 
-async function aceptarSolicitudPendiente(solicitud, boton) {
-    boton.disabled = true;
-    try {
-        await aceptarSolicitud(solicitud.id_solicitud, idOrganizacion);
-        if (dialogo.open && solicitudActual?.id_solicitud === solicitud.id_solicitud) {
-            dialogo.close();
-        }
-        establecerFeedback(`Solicitud ${folio(solicitud)} aceptada. Se creó una entrega pendiente para programar.`);
-        await cargarSolicitudes();
-    } catch (error) {
-        const mensaje = error instanceof Error ? error.message : 'No se pudo aceptar la solicitud.';
-        if (dialogo.open && solicitudActual?.id_solicitud === solicitud.id_solicitud) {
-            detalleFeedback.textContent = mensaje;
-            detalleFeedback.hidden = false;
-        } else {
-            establecerFeedback(mensaje, true);
-        }
-    } finally {
-        boton.disabled = false;
+async function atenderSiguiente() {
+    if (!organizacionActiva) {
+        establecerFeedback('Tu organización debe estar activa para atender solicitudes.', true);
+        return;
     }
-}
-
-function aceptarActual() {
-    if (!solicitudActual) return;
-    return aceptarSolicitudPendiente(solicitudActual, botonAceptar);
-}
-
-function aceptarDesdeLista(solicitud, boton) {
-    return aceptarSolicitudPendiente(solicitud, boton);
-}
-
-async function rechazarActual() {
-    if (!solicitudActual) return;
-    botonConfirmarRechazo.disabled = true;
+    botonAtenderSiguiente.disabled = true;
+    botonAtenderSiguiente.textContent = 'Atendiendo...';
     try {
-        await rechazarSolicitud(solicitudActual.id_solicitud);
-        dialogo.close();
-        establecerFeedback('La solicitud fue rechazada.');
+        await atenderSiguienteSolicitud();
+        establecerFeedback('Se asignó la solicitud pendiente más antigua y se creó su entrega.');
         await cargarSolicitudes();
     } catch (error) {
-        detalleFeedback.textContent = error instanceof Error ? error.message : 'No se pudo rechazar la solicitud.';
-        detalleFeedback.hidden = false;
-        confirmacionRechazo.hidden = true;
-        accionesDetalle.hidden = false;
+        establecerFeedback(error instanceof Error ? error.message : 'No se pudo atender la siguiente solicitud.', true);
     } finally {
-        botonConfirmarRechazo.disabled = false;
+        botonAtenderSiguiente.disabled = false;
+        botonAtenderSiguiente.textContent = 'Atender siguiente';
     }
 }
 
 busqueda.addEventListener('input', renderizar);
 filtroEstado.addEventListener('change', renderizar);
 document.getElementById('request-detail-close').addEventListener('click', () => dialogo.close());
-botonAceptar.addEventListener('click', aceptarActual);
-botonRechazar.addEventListener('click', () => {
-    accionesDetalle.hidden = true;
-    confirmacionRechazo.hidden = false;
-});
-document.getElementById('request-reject-cancel').addEventListener('click', () => {
-    confirmacionRechazo.hidden = true;
-    accionesDetalle.hidden = false;
-});
-botonConfirmarRechazo.addEventListener('click', rechazarActual);
+botonAtenderSiguiente.addEventListener('click', atenderSiguiente);
 dialogo.addEventListener('click', evento => {
     if (evento.target === dialogo) dialogo.close();
 });
 
 await cargarSolicitudes();
+if (!organizacionActiva) {
+    botonAtenderSiguiente.disabled = true;
+    establecerFeedback('Puedes consultar las solicitudes. Para atenderlas, tu organización debe estar activa.');
+}

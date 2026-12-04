@@ -43,7 +43,7 @@ if (!alimento) {
         ['Proteínas', `${numero.format(alimento.proteinas)} g`],
         ['Carbohidratos', `${numero.format(alimento.carbohidratos)} g`],
         ['Grasas', `${numero.format(alimento.grasas)} g`],
-        ['Estado', alimento.estado === 'disponible' ? 'Disponible' : 'Agotado'],
+        ['Estado', alimento.estado === 'activo' ? 'Activo' : 'Inactivo'],
     ];
 
     campos.forEach(([etiqueta, valor]) => {

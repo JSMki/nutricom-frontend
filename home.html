@@ -17,11 +17,12 @@
                 <p class="home-welcome__date" id="dashboard-date">Resumen de tu comunidad</p>
                 <h1 class="home-welcome__title" id="dashboard-greeting">Buenos días</h1>
                 <p>Aquí tienes el resumen del impacto de tu comunidad.</p>
+                <p id="dashboard-metrics-note" role="status" hidden></p>
             </div>
         </header>
 
         <section class="home-stats" aria-label="Indicadores de impacto">
-            <article class="home-stat">
+            <article class="home-stat" id="home-stat-kilos">
                 <div class="home-stat__header">
                     <h2>Alimentos recuperados</h2>
                     <span class="home-stat__icon home-stat__icon--green" aria-hidden="true">▣</span>
@@ -32,9 +33,9 @@
                     <span class="home-stat__note">Impacto comunitario</span>
                 </div>
             </article>
-            <article class="home-stat">
+            <article class="home-stat" id="home-stat-families">
                 <div class="home-stat__header">
-                    <h2>Familias beneficiadas</h2>
+                    <h2>Perfiles beneficiarios</h2>
                     <span class="home-stat__icon home-stat__icon--gold" aria-hidden="true">♧</span>
                 </div>
                 <p class="home-stat__value" id="familias-activas">--</p>
@@ -43,9 +44,9 @@
                     <span class="home-stat__note">Apoyo directo</span>
                 </div>
             </article>
-            <article class="home-stat">
+            <article class="home-stat" id="home-stat-donations">
                 <div class="home-stat__header">
-                    <h2>Donaciones pendientes</h2>
+                    <h2>Donaciones disponibles</h2>
                     <span class="home-stat__icon home-stat__icon--orange" aria-hidden="true">♡</span>
                 </div>
                 <p class="home-stat__value" id="donaciones-pendientes">--</p>
@@ -54,7 +55,7 @@
                     <a class="home-stat__note" href="./donaciones.html">Ver donaciones</a>
                 </div>
             </article>
-            <article class="home-stat">
+            <article class="home-stat" id="home-stat-expiring">
                 <div class="home-stat__header">
                     <h2>Por caducar</h2>
                     <span class="home-stat__icon home-stat__icon--red" aria-hidden="true">♨</span>
@@ -69,26 +70,48 @@
 
         <section class="organization-profile" id="organization-profile" aria-labelledby="organization-profile-title" hidden>
             <header class="organization-profile__header">
-                <h2 id="organization-profile-title">Perfil de organización</h2>
-                <p>Administra la información asociada a tu cuenta.</p>
+                <h2 id="organization-profile-title">Mi perfil</h2>
+                <p>Actualiza los datos asociados a tu cuenta.</p>
             </header>
             <p class="organization-profile__feedback" id="organization-profile-feedback" role="alert" hidden></p>
-            <form class="organization-profile__form" id="organization-profile-form">
+            <form class="organization-profile__form" id="beneficiary-profile-form" hidden>
+                <label>Nombre<input name="nombre" autocomplete="given-name" required></label>
+                <label>Apellido paterno<input name="apellido" autocomplete="family-name" required></label>
+                <label>Apellido materno<input name="apellidoMaterno" autocomplete="additional-name"></label>
+                <label>Teléfono<input name="telefono" type="tel" autocomplete="tel"></label>
+                <label>Correo electrónico<input name="correo" type="email" autocomplete="email"></label>
+                <label>Número de integrantes<input name="numeroIntegrantes" type="number" min="1" required></label>
+                <label>Colonia<input name="colonia" readonly aria-readonly="true"></label>
+                <label>Calle<input name="calle" autocomplete="address-line1"></label>
+                <label>Número<input name="numero" autocomplete="address-line2"></label>
+                <label>Dirección<input name="direccion" autocomplete="address-line1"></label>
+                <input name="idColonia" type="hidden">
+                <button class="home-action home-action--primary" type="submit">Guardar perfil</button>
+            </form>
+            <form class="organization-profile__form" id="commerce-profile-form" hidden>
+                <label>Nombre comercial<input name="nombreComercial" autocomplete="organization" required></label>
+                <label>Razón social<input name="razonSocial"></label>
+                <label>Tipo de comercio<input name="tipoComercio"></label>
+                <label>Colonia<input name="colonia"></label>
+                <label>Dirección<input name="direccion" autocomplete="address-line1"></label>
+                <button class="home-action home-action--primary" type="submit">Guardar perfil</button>
+            </form>
+            <form class="organization-profile__form" id="organization-profile-form" hidden>
                 <label>
                     Nombre de la organización
                     <input name="nombreOrganizacion" autocomplete="organization" required>
                 </label>
                 <label>
                     Tipo de organización
-                    <input name="tipoOrganizacion" required>
+                    <input name="tipoOrganizacion">
                 </label>
                 <label>
                     Persona responsable
-                    <input name="responsable" required>
+                    <input name="responsable">
                 </label>
                 <label>
                     Dirección
-                    <input name="direccion" autocomplete="address-line1" required>
+                    <input name="direccion" autocomplete="address-line1">
                 </label>
                 <button class="home-action home-action--primary" type="submit">Guardar perfil</button>
             </form>

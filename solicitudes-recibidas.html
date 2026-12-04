@@ -16,8 +16,9 @@
             <div>
                 <p class="received-page__eyebrow">ATENCIÓN A BENEFICIARIOS</p>
                 <h1 class="received-page__title">Solicitudes recibidas</h1>
-                <p class="received-page__description">Revisa las solicitudes de apoyo, consulta sus detalles y decide si tu organización puede atenderlas.</p>
+                <p class="received-page__description">Revisa las solicitudes y asigna la más antigua pendiente a tu organización.</p>
             </div>
+            <button class="home-action home-action--primary" id="requests-serve-next" type="button">Atender siguiente</button>
         </header>
 
         <section class="received-page__summary" aria-label="Resumen de solicitudes">
@@ -26,17 +27,13 @@
                 <strong id="requests-pending-count">0</strong>
             </article>
             <article class="received-page__summary-card">
-                <span>Aceptadas</span>
-                <strong id="requests-accepted-count">0</strong>
-            </article>
-            <article class="received-page__summary-card">
-                <span>Rechazadas</span>
-                <strong id="requests-rejected-count">0</strong>
+                <span>Atendidas</span>
+                <strong id="requests-served-count">0</strong>
             </article>
         </section>
 
         <p class="received-page__assignment-note">
-            Las solicitudes pendientes se muestran a todas las organizaciones. La primera que acepte una solicitud queda a cargo de su entrega.
+            La organización activa toma la solicitud pendiente más antigua y el sistema crea la entrega correspondiente.
         </p>
 
         <section class="received-page__card" aria-label="Listado de solicitudes">
@@ -50,10 +47,7 @@
                     <select id="requests-status">
                         <option value="">Todos los estados</option>
                         <option value="pendiente">Pendiente</option>
-                        <option value="aceptada">Aceptada</option>
-                        <option value="aprobada">Aprobada</option>
-                        <option value="rechazada">Rechazada</option>
-                        <option value="entregada">Entregada</option>
+                        <option value="atendida">Atendida</option>
                     </select>
                 </label>
                 <span class="received-page__count" id="requests-count" aria-live="polite">Cargando solicitudes...</span>
@@ -101,17 +95,6 @@
                 <a class="received-detail__link" href="./entregas.html">Ir a entregas</a>
             </section>
             <p class="received-detail__feedback" id="request-detail-feedback" role="alert" hidden></p>
-            <section class="received-detail__reject" id="request-reject-confirm" hidden>
-                <p>¿Rechazar esta solicitud? El cambio quedará registrado y no se podrá aceptar después.</p>
-                <div>
-                    <button class="received-detail__button received-detail__button--secondary" id="request-reject-cancel" type="button">Volver</button>
-                    <button class="received-detail__button received-detail__button--danger" id="request-reject-confirm-button" type="button">Sí, rechazar</button>
-                </div>
-            </section>
-            <footer class="received-detail__actions" id="request-detail-actions">
-                <button class="received-detail__button received-detail__button--secondary" id="request-reject-button" type="button">Rechazar</button>
-                <button class="received-detail__button received-detail__button--primary" id="request-accept-button" type="button">Aceptar solicitud</button>
-            </footer>
         </div>
     </dialog>
 

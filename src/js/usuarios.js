@@ -5,7 +5,6 @@ import {
     agregarUsuarioDirectorio,
     actualizarUsuarioDirectorio,
     eliminarUsuarioDirectorio,
-    crearSolicitudApoyo,
 } from './datos.js';
 import { ApiError } from './api.js';
 
@@ -138,21 +137,6 @@ function renderizarTabla() {
         const actionsWrap = document.createElement('div');
         actionsWrap.className = 'usuarios-page__row-actions';
 
-        if (String(u.rol).toLocaleLowerCase('es-MX') === 'beneficiario') {
-            const btnSol = document.createElement('button');
-            btnSol.type = 'button';
-            btnSol.className = 'usuarios-page__icon-button';
-            btnSol.title = 'Hacer solicitud para este beneficiario';
-            btnSol.setAttribute('aria-label', `Hacer solicitud para ${u.username}`);
-            btnSol.textContent = '＋';
-            btnSol.addEventListener('click', () => {
-                document.getElementById('s-titular').value = u.username;
-                document.getElementById('s-integrantes').value = u.integrantes || 1;
-                document.getElementById('modal-solicitud').hidden = false;
-            });
-            actionsWrap.appendChild(btnSol);
-        }
-
         const btnEdit = document.createElement('button');
         btnEdit.type = 'button';
         btnEdit.className = 'usuarios-page__icon-button';
@@ -186,12 +170,29 @@ function renderizarTabla() {
 }
 
 async function cargarDirectorio() {
+    const tbody = document.getElementById('usuarios-tbody');
+    tbody.replaceChildren();
+    const filaCarga = document.createElement('tr');
+    const celdaCarga = document.createElement('td');
+    celdaCarga.colSpan = 5;
+    celdaCarga.textContent = 'Cargando usuarios...';
+    celdaCarga.style.textAlign = 'center';
+    filaCarga.appendChild(celdaCarga);
+    tbody.appendChild(filaCarga);
     try {
         listaUsuarios = await obtenerDirectorioUsuarios();
         actualizarPildoras(listaUsuarios);
         renderizarTabla();
     } catch (error) {
         mostrarError(error);
+        tbody.replaceChildren();
+        const filaError = document.createElement('tr');
+        const celdaError = document.createElement('td');
+        celdaError.colSpan = 5;
+        celdaError.textContent = 'No se pudo cargar el directorio.';
+        celdaError.style.textAlign = 'center';
+        filaError.appendChild(celdaError);
+        tbody.appendChild(filaError);
     }
 }
 
@@ -202,7 +203,6 @@ document.getElementById('select-estado')?.addEventListener('change', renderizarT
 
 // 4. Control de Modales (Agregar usuario & Hacer solicitud)
 const modalUser = document.getElementById('modal-usuario');
-const modalSol = document.getElementById('modal-solicitud');
 const formUsuario = document.getElementById('form-usuario');
 const feedbackFormularioUsuario = document.getElementById('usuario-form-feedback');
 const botonGuardarUsuario = document.getElementById('btn-guardar-usuario');
@@ -226,16 +226,16 @@ function mostrarErrorFormularioUsuario(error) {
 function configurarCamposUsuario(esEdicion) {
     document.getElementById('u-username').required = !esEdicion;
     document.getElementById('u-correo').required = !esEdicion;
-    document.getElementById('u-password').required = !esEdicion;
+    document.getElementById('u-password').required = true;
     document.getElementById('u-telefono').required = false;
     document.getElementById('u-estado').required = !esEdicion;
     document.getElementById('u-rol').required = false;
 
     const etiquetaPassword = document.querySelector('label[for="u-password"]');
     const ayudaPassword = document.getElementById('u-password-ayuda');
-    etiquetaPassword.textContent = esEdicion ? 'Nueva contraseña (opcional)' : 'Contraseña';
+    etiquetaPassword.textContent = esEdicion ? 'Contraseña para guardar' : 'Contraseña';
     ayudaPassword.textContent = esEdicion
-        ? 'Déjala vacía si no quieres cambiar la contraseña.'
+        ? 'La API requiere enviar la contraseña al actualizar la cuenta.'
         : 'La contraseña se enviará al backend para que la proteja.';
 }
 
@@ -254,8 +254,7 @@ function obtenerCambiosUsuario() {
         estado: valoresFormulario.estado || datosOriginalesUsuario.estado,
         rol: valoresFormulario.rol || datosOriginalesUsuario.rol,
     };
-    const password = document.getElementById('u-password').value;
-    if (password) cambios.password = password;
+    cambios.password = document.getElementById('u-password').value;
     return cambios;
 }
 
@@ -325,15 +324,12 @@ document.getElementById('u-password')?.addEventListener('input', evento => {
     evento.currentTarget.setCustomValidity('');
 });
 
-document.getElementById('btn-abrir-solicitud')?.addEventListener('click', () => { if (modalSol) modalSol.hidden = false; });
-document.getElementById('btn-cerrar-sol')?.addEventListener('click', () => { if (modalSol) modalSol.hidden = true; });
-document.getElementById('btn-cancel-sol')?.addEventListener('click', () => { if (modalSol) modalSol.hidden = true; });
 
 // 5. Formularios de envío
 formUsuario?.addEventListener('submit', async (e) => {
     e.preventDefault();
     document.getElementById('u-correo').setCustomValidity('');
-    if (usuarioEditandoId === null && !formUsuario.reportValidity()) {
+    if (!formUsuario.reportValidity()) {
         feedbackFormularioUsuario.textContent = 'Completa todos los campos obligatorios antes de crear el usuario.';
         feedbackFormularioUsuario.hidden = false;
         return;
@@ -353,7 +349,6 @@ formUsuario?.addEventListener('submit', async (e) => {
     const campoPassword = document.getElementById('u-password');
     campoPassword.setCustomValidity(
         usuarioEditandoId !== null
-            && campoPassword.value
             && !campoPassword.checkValidity()
             ? 'La nueva contraseña debe tener entre 6 y 72 caracteres.'
             : '',
@@ -387,21 +382,6 @@ formUsuario?.addEventListener('submit', async (e) => {
     } finally {
         botonGuardarUsuario.disabled = false;
         botonGuardarUsuario.textContent = usuarioEditandoId === null ? 'Crear usuario' : 'Guardar cambios';
-    }
-});
-
-document.getElementById('form-solicitud')?.addEventListener('submit', async (e) => {
-    e.preventDefault();
-    try {
-        await crearSolicitudApoyo({
-            titular: document.getElementById('s-titular').value.trim(),
-            tipo: document.getElementById('s-tipo').value,
-            integrantes: Number(document.getElementById('s-integrantes').value),
-        });
-        if (modalSol) modalSol.hidden = true;
-        e.target.reset();
-    } catch (error) {
-        mostrarError(error);
     }
 });
 

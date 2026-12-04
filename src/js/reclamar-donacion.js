@@ -1,9 +1,5 @@
 import { usuarioAutenticado } from './main.js';
-import {
-    ORGANIZACION_ACTUAL,
-    obtenerDonacion,
-    reclamarDonacion,
-} from './datos.js';
+import { obtenerDonacion, reclamarDonacion } from './datos.js';
 
 const contenido = document.getElementById('claim-content');
 const feedback = document.getElementById('claim-feedback');
@@ -14,13 +10,6 @@ const parametros = new URLSearchParams(window.location.search);
 const idDonacion = Number(parametros.get('id'));
 const formatoNumero = new Intl.NumberFormat('es-MX', { maximumFractionDigits: 2 });
 let donacionActual = null;
-const idOrganizacion = Number(
-    usuarioAutenticado?.id_organizacion
-    ?? usuarioAutenticado?.idOrganizacion
-    ?? usuarioAutenticado?.organizacion?.id_organizacion
-    ?? usuarioAutenticado?.organizacion?.id
-    ?? ORGANIZACION_ACTUAL.id_organizacion,
-);
 
 const toggleSidebar = document.getElementById('toggle-sidebar-btn');
 toggleSidebar?.addEventListener('click', () => {
@@ -180,7 +169,7 @@ function renderizarPagina(donacion) {
     resumen.append(
         crearElemento('span', 'claim-receipt-card__eyebrow', 'RECEPCIÓN'),
         tituloResumen,
-        crearElemento('p', 'claim-receipt-card__description', 'Al confirmar, la donación quedará asignada a tu organización y se agregará al inventario.'),
+        crearElemento('p', 'claim-receipt-card__description', 'El reclamo quedará pendiente hasta que el comercio lo acepte.'),
     );
     const estadisticas = crearElemento('dl', 'claim-receipt-card__stats');
     estadisticas.append(
@@ -195,8 +184,10 @@ function renderizarPagina(donacion) {
     const actions = crearElemento('div', 'claim-actions');
     const back = crearElemento('a', 'claim-button claim-button--secondary', 'Cancelar');
     back.href = './donaciones-disponibles.html';
-    const submit = crearElemento('button', 'claim-button claim-button--primary', 'Confirmar recepción');
+    const organizacionActiva = usuarioAutenticado?.estadoOrganizacion === 'activo';
+    const submit = crearElemento('button', 'claim-button claim-button--primary', organizacionActiva ? 'Enviar reclamo' : 'Organización pendiente de validación');
     submit.type = 'submit';
+    submit.disabled = !organizacionActiva;
     submit.appendChild(crearElemento('span', '', '→'));
     actions.append(back, submit);
     resumen.append(estadisticas, nota, actions);
@@ -207,6 +198,10 @@ function renderizarPagina(donacion) {
     form.addEventListener('submit', evento => {
         evento.preventDefault();
         mostrarFeedback('');
+        if (!organizacionActiva) {
+            mostrarFeedback('Tu organización debe estar activa para reclamar donaciones.');
+            return;
+        }
         renderizarConfirmacion(donacion);
         dialogo.showModal();
     });
@@ -220,14 +215,14 @@ botonConfirmar.addEventListener('click', async () => {
     botonConfirmar.querySelector('span').textContent = 'Confirmando...';
     mostrarFeedback('');
     try {
-        await reclamarDonacion(donacionActual.id_donacion, idOrganizacion);
+        await reclamarDonacion(donacionActual.id_donacion);
         dialogo.close();
         const exito = crearElemento('section', 'claim-success');
         exito.setAttribute('role', 'status');
         exito.append(
             crearElemento('span', 'claim-success__icon', '✓'),
-            crearElemento('h2', '', 'Recepción confirmada'),
-            crearElemento('p', '', 'La donación se asignó a tu organización y sus alimentos y lotes se agregaron al inventario.'),
+            crearElemento('h2', '', 'Reclamo enviado'),
+            crearElemento('p', '', 'El comercio revisará tu reclamo y podrá asignar la donación.'),
         );
         contenido.replaceChildren(exito);
         window.setTimeout(() => {
@@ -244,7 +239,7 @@ botonConfirmar.addEventListener('click', async () => {
     } finally {
         botonConfirmar.disabled = false;
         botonConfirmar.removeAttribute('aria-busy');
-        botonConfirmar.querySelector('span').textContent = 'Confirmar recepción';
+        botonConfirmar.querySelector('span').textContent = 'Enviar reclamo';
     }
 });
 

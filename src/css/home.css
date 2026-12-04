@@ -89,6 +89,7 @@
 }
 
 .home-sidebar__link:hover,
+.home-sidebar__link:focus-visible,
 .home-sidebar__logout:hover {
   background: rgb(255 255 255 / 9%);
   color: #ffffff;
@@ -98,6 +99,11 @@
   background: var(--color-secondary);
   color: #ffffff;
   font-weight: 600;
+}
+
+.home-sidebar__link:focus-visible {
+  outline: 2px solid #efb84d;
+  outline-offset: 2px;
 }
 
 .home-sidebar__icon {
@@ -335,7 +341,8 @@
   font-weight: 600;
 }
 
-.organization-profile__form input {
+.organization-profile__form input,
+.organization-profile__form select {
   width: 100%;
   min-height: 38px;
   padding: 8px 10px;
@@ -344,6 +351,11 @@
   background: var(--color-surface);
   color: var(--color-text-main);
   font: inherit;
+}
+
+.organization-profile__form input[readonly] {
+  background: #f3f6f3;
+  color: var(--color-text-muted);
 }
 
 .organization-profile__form button {

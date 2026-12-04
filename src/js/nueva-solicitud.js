@@ -1,5 +1,5 @@
 import { usuarioAutenticado } from './main.js';
-import { crearSolicitudApoyo, obtenerAlimentos } from './datos.js';
+import { crearSolicitudApoyo, obtenerAlimentos, obtenerCategorias } from './datos.js';
 
 const formulario = document.getElementById('solicitud-form');
 const botonEnviar = document.getElementById('solicitud-submit');
@@ -12,13 +12,8 @@ const filtroCategorias = document.querySelector('.solicitudes-page__categories')
 const numeroFormato = new Intl.NumberFormat('es-MX', { maximumFractionDigits: 1 });
 const cantidadesSeleccionadas = new Map();
 let alimentos = [];
+let categorias = [];
 let categoriaActiva = 'Todas';
-
-const categoriasPorAlimento = [
-    { palabras: ['jitomate', 'manzana', 'plátano', 'platano', 'zanahoria'], categoria: 'Frutas y verduras' },
-    { palabras: ['arroz', 'frijol', 'avena', 'lenteja'], categoria: 'Granos' },
-    { palabras: ['leche', 'yogur'], categoria: 'Lácteos' },
-];
 
 const ordenCatalogo = ['jitomate salad', 'arroz blanco', 'manzana gala', 'frijol negro', 'leche entera'];
 
@@ -45,11 +40,24 @@ function obtenerId(alimento) {
 }
 
 function obtenerCategoria(alimento) {
-    if (alimento.categoria) return alimento.categoria;
-    const nombre = normalizarTexto(obtenerNombre(alimento));
-    return categoriasPorAlimento.find(grupo =>
-        grupo.palabras.some(palabra => nombre.includes(normalizarTexto(palabra)))
-    )?.categoria ?? 'Granos';
+    return categorias.find(categoria => String(categoria.id_categoria) === String(alimento.id_categoria))
+        ?.nombre_categoria ?? 'Sin categoría';
+}
+
+function cargarFiltrosCategorias() {
+    const botonTodas = filtroCategorias.querySelector('[data-category="Todas"]');
+    const botones = categorias
+        .filter(categoria => categoria.estado === 'activa')
+        .map(categoria => {
+            const boton = document.createElement('button');
+            boton.className = 'solicitudes-page__category';
+            boton.type = 'button';
+            boton.dataset.category = categoria.nombre_categoria;
+            boton.setAttribute('aria-pressed', 'false');
+            boton.textContent = categoria.nombre_categoria;
+            return boton;
+        });
+    filtroCategorias.replaceChildren(botonTodas, ...botones);
 }
 
 function obtenerUnidadCorta(unidad) {
@@ -268,11 +276,9 @@ formulario.addEventListener('submit', async evento => {
 });
 
 try {
-    alimentos = await obtenerAlimentos();
-    const arroz = alimentos.find(alimento => normalizarTexto(obtenerNombre(alimento)).includes('arroz blanco'));
-    const frijol = alimentos.find(alimento => normalizarTexto(obtenerNombre(alimento)).includes('frijol negro'));
-    if (arroz) cantidadesSeleccionadas.set(obtenerId(arroz), 1);
-    if (frijol) cantidadesSeleccionadas.set(obtenerId(frijol), 2);
+    [alimentos, categorias] = await Promise.all([obtenerAlimentos(), obtenerCategorias()]);
+    alimentos = alimentos.filter(alimento => alimento.estado === 'activo');
+    cargarFiltrosCategorias();
     renderizar();
 } catch (error) {
     contenedorAlimentos.replaceChildren(

@@ -63,16 +63,18 @@
             </header>
             <form class="bienestar-dialog__form" id="preferencia-form">
                 <label class="bienestar-dialog__field" for="preferencia-nombre">
-                    <span>Preferencia</span>
-                    <input id="preferencia-nombre" name="nombre" type="text" maxlength="80" placeholder="Ej. Vegetariana" required>
+                    <span>Tipo de preferencia</span>
+                    <select id="preferencia-nombre" name="idTipoPreferencia" required>
+                        <option value="">Selecciona una preferencia</option>
+                    </select>
                 </label>
                 <label class="bienestar-dialog__field" for="preferencia-descripcion">
                     <span>Descripción</span>
                     <textarea id="preferencia-descripcion" name="descripcion" rows="3" maxlength="240" placeholder="¿Qué alimentos debemos preferir o evitar?" required></textarea>
                 </label>
-                <label class="bienestar-dialog__field" for="preferencia-aplica">
-                    <span>¿A quién aplica?</span>
-                    <input id="preferencia-aplica" name="aplica_a" type="text" maxlength="80" placeholder="Ej. Toda la familia" required>
+                <label class="bienestar-dialog__field" for="preferencia-observaciones">
+                    <span>Observaciones</span>
+                    <input id="preferencia-observaciones" name="observaciones" type="text" maxlength="240" placeholder="Notas adicionales">
                 </label>
                 <p class="bienestar-dialog__feedback" id="preferencia-form-feedback" role="alert" hidden></p>
                 <footer class="bienestar-dialog__actions">

@@ -4,13 +4,15 @@ import {
     crearAlimento,
     obtenerAlimentos,
     obtenerCategorias,
+    obtenerUnidades,
 } from './datos.js';
 
 const pageSize = 5;
 const numberFormat = new Intl.NumberFormat('es-MX', { maximumFractionDigits: 2 });
-let [alimentos, categorias] = await Promise.all([
+let [alimentos, categorias, unidades] = await Promise.all([
     obtenerAlimentos(),
     obtenerCategorias(),
+    obtenerUnidades(),
 ]);
 const categoriasPorId = new Map(categorias.map(categoria => [String(categoria.id_categoria), categoria]));
 let paginaActual = 1;
@@ -62,6 +64,14 @@ function cargarFiltroCategorias() {
             document.getElementById('foods-modal-category').append(option.cloneNode(true));
         }
     });
+
+    const selectorUnidad = modalForm.elements.namedItem('unidad_medida');
+    unidades.forEach(unidad => {
+        const option = document.createElement('option');
+        option.value = unidad.nombre_unidad;
+        option.textContent = unidad.nombre_unidad;
+        selectorUnidad.append(option);
+    });
 }
 
 function obtenerAlimentosFiltrados() {
@@ -110,8 +120,8 @@ function crearFila(alimento) {
         crearCelda(`${numberFormat.format(alimento.carbohidratos)} g`),
     );
 
-    status.className = `foods-page__status${alimento.estado === 'agotado' ? ' foods-page__status--agotado' : ''}`;
-    status.textContent = alimento.estado === 'disponible' ? 'Disponible' : 'Agotado';
+    status.className = `foods-page__status${alimento.estado === 'inactivo' ? ' foods-page__status--agotado' : ''}`;
+    status.textContent = alimento.estado === 'activo' ? 'Activo' : 'Inactivo';
     statusCell.append(status);
     row.append(statusCell);
 
@@ -199,8 +209,8 @@ function renderizar() {
 }
 
 function mostrarEstadisticas() {
-    const disponibles = alimentos.filter(alimento => alimento.estado === 'disponible').length;
-    const agotados = alimentos.filter(alimento => alimento.estado === 'agotado').length;
+    const disponibles = alimentos.filter(alimento => alimento.estado === 'activo').length;
+    const agotados = alimentos.filter(alimento => alimento.estado === 'inactivo').length;
     const categoriasActivas = categorias.filter(categoria => categoria.estado === 'activa').length;
     document.getElementById('foods-total').textContent = numberFormat.format(alimentos.length);
     document.getElementById('foods-available').textContent = numberFormat.format(disponibles);
@@ -214,7 +224,7 @@ function mostrarEstadisticas() {
 
 function llenarFormulario(alimento) {
     modalForm.reset();
-    modalForm.elements.namedItem('estado').value = 'disponible';
+    modalForm.elements.namedItem('estado').value = 'activo';
 
     if (!alimento) return;
 
@@ -266,7 +276,7 @@ function abrirDetalle(alimento) {
         ['Proteínas', `${numberFormat.format(alimento.proteinas)} g`],
         ['Carbohidratos', `${numberFormat.format(alimento.carbohidratos)} g`],
         ['Grasas', `${numberFormat.format(alimento.grasas)} g`],
-        ['Estado', alimento.estado === 'disponible' ? 'Disponible' : 'Agotado'],
+        ['Estado', alimento.estado === 'activo' ? 'Activo' : 'Inactivo'],
     ].forEach(([label, value]) => agregarCampoDetalle(label, value));
     modalDetails.hidden = false;
     modal.showModal();
