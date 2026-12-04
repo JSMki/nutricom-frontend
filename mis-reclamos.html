@@ -1,0 +1,47 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="theme-color" content="#103f32">
+    <title>Mis reclamos - NutriComunidad</title>
+    <link rel="stylesheet" href="./src/css/donaciones-disponibles.css">
+</head>
+<body class="home-layout donaciones-disponibles-page">
+    <include src="homesidebar.html"></include>
+    <include src="homeheader.html"></include>
+
+    <main class="home-main donations-main">
+        <header class="donations-heading">
+            <div>
+                <p class="donations-eyebrow">SEGUIMIENTO DE DONACIONES</p>
+                <h1 class="donations-title">Mis reclamos</h1>
+                <p class="donations-description">Consulta las respuestas de los comercios y confirma la recepción cuando te entreguen los alimentos.</p>
+            </div>
+        </header>
+
+        <section class="donations-follow-up" aria-labelledby="claims-list-title">
+            <div class="donations-follow-up__heading">
+                <h2 id="claims-list-title">Reclamos enviados</h2>
+                <p>El comercio acepta un reclamo para asignar la donación a tu organización.</p>
+            </div>
+            <div class="donations-follow-up__list" id="donations-claims" aria-live="polite">
+                <p class="donations-message">Cargando reclamos...</p>
+            </div>
+        </section>
+
+        <section class="donations-follow-up" aria-labelledby="received-list-title">
+            <div class="donations-follow-up__heading">
+                <h2 id="received-list-title">Donaciones asignadas</h2>
+                <p>Confirma la recepción solo después de recibir físicamente los alimentos.</p>
+            </div>
+            <div class="donations-follow-up__list" id="donations-received" aria-live="polite">
+                <p class="donations-message">Cargando donaciones asignadas...</p>
+            </div>
+        </section>
+        <p class="donations-message" id="donations-feedback" role="status" aria-live="polite" hidden></p>
+    </main>
+
+    <script type="module" src="./src/js/mis-reclamos.js"></script>
+</body>
+</html>

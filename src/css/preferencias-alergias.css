@@ -85,7 +85,8 @@
 
 .bienestar-page__preferences {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 280px), 320px));
+  justify-content: center;
   gap: 12px;
 }
 
@@ -233,9 +234,13 @@
 }
 
 .bienestar-dialog {
+  position: fixed;
+  inset: 50% auto auto 50%;
   width: min(460px, calc(100% - 32px));
   max-width: none;
   max-height: min(85vh, 700px);
+  margin: 0;
+  transform: translate(-50%, -50%);
   padding: 0;
   overflow: auto;
   border: 1px solid var(--color-border);
@@ -293,13 +298,32 @@
 }
 
 .bienestar-dialog__field input,
-.bienestar-dialog__field textarea {
+.bienestar-dialog__field textarea,
+.bienestar-dialog__field select {
   width: 100%;
   border: 1px solid var(--color-border);
   border-radius: 8px;
   background: #ffffff;
   color: var(--color-text-main);
   font: inherit;
+  font-weight: 400;
+}
+
+.bienestar-dialog__field select {
+  height: 150px;
+  max-height: 28vh;
+  padding: 5px;
+  overflow-y: auto;
+  line-height: 1.4;
+}
+
+.bienestar-dialog__field select option {
+  padding: 6px 5px;
+}
+
+.bienestar-dialog__hint {
+  color: var(--color-text-muted);
+  font-size: 10px;
   font-weight: 400;
 }
 
@@ -339,7 +363,8 @@
 
 @media (max-width: 900px) {
   .bienestar-page__preferences {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 260px), 320px));
+    justify-content: center;
   }
 
   .bienestar-page__allergies {

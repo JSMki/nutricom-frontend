@@ -18,38 +18,101 @@ let donaciones = [];
 
 // Función para obtener los widgets del Home
 export async function obtenerResumenDashboard() {
-    const rol = String(obtenerUsuario()?.role ?? obtenerUsuario()?.rol ?? '').toLocaleLowerCase('es-MX');
-    const respuestas = await Promise.all([
-        obtenerDonaciones().catch(() => null),
-        rol === 'admin'
-            ? api.get('/api/beneficiarios').then(respuesta => obtenerLista(respuesta, ['beneficiarios'])).catch(() => null)
-            : rol === 'organizacion'
-                ? api.get('/api/beneficiarios/registrados').then(respuesta => obtenerLista(respuesta, ['beneficiarios'])).catch(() => null)
-                : Promise.resolve(null),
-        ['comercio', 'organizacion'].includes(rol)
-            ? api.get('/api/lots/mine').then(respuesta => obtenerLista(respuesta, ['lots', 'lotes'])).catch(() => null)
-            : Promise.resolve(null),
-    ]);
-    const [donacionesApi, beneficiariosApi, lotesApi] = respuestas;
-    const entregadas = donacionesApi?.filter(donacion => donacion.estado === 'entregada') ?? [];
-    const normalizarTexto = texto => String(texto ?? '').trim().toLocaleLowerCase('es-MX');
-    const kilosRecuperados = entregadas.reduce((total, donacion) => total + (donacion.detalles ?? [])
-        .filter(detalle => ['kg', 'kilogramo', 'kilogramos'].includes(normalizarTexto(detalle.abreviatura || detalle.unidad_medida)))
-        .reduce((subtotal, detalle) => subtotal + Number(detalle.cantidad || 0), 0), 0);
+    const rol = String(obtenerUsuario()?.role ?? obtenerUsuario()?.rol ?? '')
+        .toLocaleLowerCase('es-MX');
+    const normalizarEstado = valor => String(valor ?? '').trim().toLocaleLowerCase('es-MX');
+    const cargarLista = async (ruta, claves) => {
+        const respuesta = await api.get(ruta);
+        const lista = obtenerLista(respuesta, claves);
+        if (!lista) throw new Error('El servidor devolvió una lista inválida.');
+        return lista;
+    };
+    const crearIndicador = (titulo, resultado, seleccionarValor, detalle, href, accion) => ({
+        titulo,
+        valor: resultado.status === 'fulfilled' ? seleccionarValor(resultado.value) : null,
+        detalle,
+        href,
+        accion,
+        error: resultado.status === 'rejected' ? resultado.reason : null,
+    });
+    const estadoEs = (registro, estados) => estados.includes(normalizarEstado(
+        registro.estado ?? registro.estado_reclamo ?? registro.estadoReclamo ?? registro.status,
+    ));
     const fechaLimite = new Date();
     fechaLimite.setDate(fechaLimite.getDate() + 30);
-    const fechaHoy = new Date().toISOString().slice(0, 10);
-    const fechaMaxima = fechaLimite.toISOString().slice(0, 10);
-    const productosPorCaducar = lotesApi?.filter(lote => {
+    const hoy = new Date().toISOString().slice(0, 10);
+    const limite = fechaLimite.toISOString().slice(0, 10);
+    const lotesPorCaducar = lotes => lotes.filter(lote => {
         const fecha = lote.fechaCaducidad ?? lote.fecha_caducidad;
-        return fecha && fecha >= fechaHoy && fecha <= fechaMaxima;
-    }).length ?? null;
+        return fecha && fecha >= hoy && fecha <= limite;
+    }).length;
+    const metricas = [];
+
+    if (rol === 'admin') {
+        const [usuarios, organizaciones, donaciones, beneficiarios] = await Promise.allSettled([
+            cargarLista('/api/usuarios', ['usuarios', 'users']),
+            cargarLista('/api/organizaciones/pendientes', ['organizaciones', 'organizations', 'items']),
+            obtenerDonaciones(),
+            cargarLista('/api/beneficiarios', ['beneficiarios']),
+        ]);
+        metricas.push(
+            crearIndicador('Cuentas registradas', usuarios, lista => lista.length, 'Usuarios en el sistema', './usuarios.html', 'Administrar usuarios'),
+            crearIndicador('Organizaciones por validar', organizaciones, lista => lista.length, 'Pendientes de aprobación', './organizaciones-pendientes.html', 'Revisar organizaciones'),
+            crearIndicador('Donaciones disponibles', donaciones, lista => lista.filter(item => estadoEs(item, ['disponible'])).length, 'Listas para asignarse', './donaciones.html', 'Ver donaciones'),
+            crearIndicador('Perfiles beneficiarios', beneficiarios, lista => lista.length, 'Registrados en la plataforma', './usuarios.html', 'Ver usuarios'),
+        );
+    } else if (rol === 'comercio') {
+        const [donaciones, lotes] = await Promise.allSettled([
+            obtenerDonaciones(),
+            cargarLista('/api/lots/mine', ['lots', 'lotes']),
+        ]);
+        metricas.push(
+            crearIndicador('Mis donaciones', donaciones, lista => lista.length, 'Registros de tu comercio', './donaciones.html', 'Administrar donaciones'),
+            crearIndicador('Disponibles', donaciones, lista => lista.filter(item => estadoEs(item, ['disponible'])).length, 'A la espera de asignación', './donaciones.html', 'Revisar reclamos'),
+            crearIndicador('Asignadas o entregadas', donaciones, lista => lista.filter(item => estadoEs(item, ['asignada', 'assigned', 'entregada', 'delivered'])).length, 'Donaciones en seguimiento', './donaciones.html', 'Ver seguimiento'),
+            crearIndicador('Lotes por caducar', lotes, lotesPorCaducar, 'Con caducidad en los próximos 30 días', './donaciones.html', 'Revisar existencias'),
+        );
+    } else if (rol === 'organizacion') {
+        const [reclamos, asignadas, lotes, solicitudes] = await Promise.allSettled([
+            obtenerMisReclamosDonaciones(),
+            obtenerDonacionesRecibidas(),
+            cargarLista('/api/lots/mine', ['lots', 'lotes']),
+            cargarLista('/api/requests', ['requests', 'solicitudes', 'items']),
+        ]);
+        metricas.push(
+            crearIndicador('Reclamos pendientes', reclamos, lista => lista.filter(item => estadoEs(item, ['solicitado', 'pendiente', 'requested', 'pending'])).length, 'A la espera del comercio', './mis-reclamos.html', 'Revisar reclamos'),
+            crearIndicador('Donaciones asignadas', asignadas, lista => lista.length, 'Confirma la recepción al recibirlas', './mis-reclamos.html', 'Ver donaciones'),
+            crearIndicador('Lotes en inventario', lotes, lista => lista.filter(item => Number(item.cantidadActual ?? item.cantidad_actual ?? 0) > 0).length, 'Con existencias disponibles', './mi-inventario.html', 'Abrir inventario'),
+            crearIndicador('Solicitudes pendientes', solicitudes, lista => lista.length, 'Disponibles para atender', './solicitudes-recibidas.html', 'Atender solicitudes'),
+        );
+    } else if (rol === 'beneficiario') {
+        const [solicitudes, preferencias, alergias] = await Promise.allSettled([
+            obtenerSolicitudesApoyo(),
+            obtenerPreferenciasBeneficiario(),
+            obtenerAlergiasBeneficiario(),
+        ]);
+        const bienestar = preferencias.status === 'fulfilled' && alergias.status === 'fulfilled'
+            ? {
+                status: 'fulfilled',
+                value: preferencias.value.length + alergias.value.filter(item => item.declarada).length,
+            }
+            : {
+                status: 'rejected',
+                reason: preferencias.status === 'rejected' ? preferencias.reason : alergias.reason,
+            };
+        metricas.push(
+            crearIndicador('Mis solicitudes', solicitudes, lista => lista.length, 'Solicitudes registradas', './mis-pedidos.html', 'Consultar pedidos'),
+            crearIndicador('En espera', solicitudes, lista => lista.filter(item => estadoEs(item, ['pendiente', 'pending'])).length, 'Pendientes de atención', './mis-pedidos.html', 'Ver estado'),
+            crearIndicador('Atendidas', solicitudes, lista => lista.filter(item => estadoEs(item, ['atendida', 'served', 'entregada', 'delivered'])).length, 'Solicitudes completadas', './mis-pedidos.html', 'Ver historial'),
+            crearIndicador('Preferencias y alergias', bienestar, total => total, 'Preferencias y alergias declaradas', './preferencias-alergias.html', 'Consultar bienestar'),
+        );
+    } else {
+        throw new Error('No se pudo identificar tu rol para cargar el resumen.');
+    }
 
     return {
-        kilosRecuperados: donacionesApi ? kilosRecuperados : null,
-        productosPorCaducar,
-        familiasBeneficiadas: beneficiariosApi?.length ?? null,
-        donacionesPendientes: donacionesApi?.filter(donacion => donacion.estado === 'disponible').length ?? null,
+        metricas,
+        errores: metricas.filter(metrica => metrica.error).map(metrica => metrica.titulo),
     };
 }
 
@@ -472,11 +535,17 @@ export async function obtenerComercios() {
 }
 
 function normalizarOrganizacion(organizacion) {
+    const nombreOrganizacion = organizacion.nombreOrganizacion ?? organizacion.nombre_organizacion ?? '';
+    const tipoOrganizacion = organizacion.tipoOrganizacion ?? organizacion.tipo_organizacion ?? '';
     return {
         ...organizacion,
         id_organizacion: organizacion.idOrganizacion ?? organizacion.id_organizacion ?? organizacion.id,
-        nombre_organizacion: organizacion.nombreOrganizacion ?? organizacion.nombre_organizacion,
-        tipo_organizacion: organizacion.tipoOrganizacion ?? organizacion.tipo_organizacion,
+        nombreOrganizacion,
+        nombre_organizacion: nombreOrganizacion,
+        tipoOrganizacion,
+        tipo_organizacion: tipoOrganizacion,
+        responsable: organizacion.responsable ?? '',
+        direccion: organizacion.direccion ?? '',
         estado: organizacion.estado ?? organizacion.status ?? '',
     };
 }
@@ -518,6 +587,29 @@ export async function obtenerOrganizaciones() {
         throw new Error('El servidor devolvió una lista de organizaciones inválida.');
     }
     return lista.map(normalizarOrganizacion);
+}
+
+export async function obtenerOrganizacionesPendientes() {
+    const respuesta = await api.get('/api/organizaciones/pendientes');
+    const lista = obtenerLista(respuesta, ['organizaciones', 'organizations', 'items']);
+    if (!lista) {
+        throw new Error('El servidor devolvió una lista de organizaciones pendientes inválida.');
+    }
+    return lista.map(normalizarOrganizacion);
+}
+
+export async function actualizarEstadoOrganizacion(id, estado) {
+    if (!['activo', 'rechazado'].includes(estado)) {
+        throw new Error('Selecciona un estado válido para la organización.');
+    }
+    const respuesta = await api.put(
+        `/api/organizaciones/${encodeURIComponent(id)}/estado`,
+        { estado },
+    );
+    const organizacion = respuesta?.organizacion ?? respuesta?.data ?? respuesta;
+    return organizacion && typeof organizacion === 'object'
+        ? normalizarOrganizacion(organizacion)
+        : organizacion;
 }
 
 export async function obtenerOrganizacionMia() {
@@ -579,14 +671,162 @@ export async function actualizarComercioMio(datos) {
     return normalizarComercio(perfil);
 }
 
+function normalizarInventarioApi(inventario, alimentos = []) {
+    const alimento = inventario.food ?? inventario.alimento ?? null;
+    const idAlimento = inventario.idAlimento ?? inventario.id_alimento
+        ?? alimento?.idAlimento ?? alimento?.id_alimento ?? alimento?.id;
+    const alimentoCatalogo = alimentos.find(item => Number(item.id_alimento) === Number(idAlimento));
+    return {
+        ...inventario,
+        id_inventario: inventario.idInventario ?? inventario.id_inventario ?? inventario.id,
+        id_alimento: idAlimento,
+        nombre_alimento: inventario.nombreAlimento ?? inventario.nombre_alimento
+            ?? alimento?.nombreAlimento ?? alimento?.nombre_alimento ?? alimentoCatalogo?.nombre_alimento ?? 'Alimento',
+        unidad_medida: inventario.unidadMedida ?? inventario.unidad_medida
+            ?? alimento?.unidadMedida ?? alimento?.unidad_medida ?? alimentoCatalogo?.unidad_medida ?? 'unidad',
+        cantidad_disponible: Number(inventario.cantidadDisponible ?? inventario.cantidad_disponible ?? inventario.quantity ?? 0),
+        estado: String(inventario.estado ?? inventario.status ?? 'disponible').toLocaleLowerCase('es-MX'),
+    };
+}
+
+function normalizarLoteApi(lote) {
+    const inventario = lote.inventory ?? lote.inventario ?? null;
+    const alimento = lote.food ?? lote.alimento ?? inventario?.food ?? inventario?.alimento ?? null;
+    return {
+        ...lote,
+        id_lote: lote.idLote ?? lote.id_lote ?? lote.id,
+        id_inventario: lote.idInventario ?? lote.id_inventario
+            ?? inventario?.idInventario ?? inventario?.id_inventario ?? inventario?.id,
+        id_alimento: lote.idAlimento ?? lote.id_alimento
+            ?? inventario?.idAlimento ?? inventario?.id_alimento
+            ?? alimento?.idAlimento ?? alimento?.id_alimento ?? alimento?.id,
+        nombre_alimento: lote.nombreAlimento ?? lote.nombre_alimento
+            ?? alimento?.nombreAlimento ?? alimento?.nombre_alimento ?? alimento?.nombre ?? 'Alimento',
+        numero_lote: lote.numeroLote ?? lote.numero_lote ?? '',
+        cantidad_inicial: Number(lote.cantidadInicial ?? lote.cantidad_inicial ?? 0),
+        cantidad_actual: Number(lote.cantidadActual ?? lote.cantidad_actual ?? 0),
+        fecha_recepcion: lote.fechaRecepcion ?? lote.fecha_recepcion ?? '',
+        fecha_caducidad: lote.fechaCaducidad ?? lote.fecha_caducidad ?? '',
+        fecha_consumo_pref: lote.fechaConsumoPref ?? lote.fecha_consumo_pref ?? lote.fecha_consumo_preferente ?? '',
+    };
+}
+
+export async function obtenerMiInventario() {
+    const [respuestaInventarios, respuestaLotes, alimentos] = await Promise.all([
+        api.get('/api/inventories/mine'),
+        api.get('/api/lots/mine'),
+        obtenerAlimentos(),
+    ]);
+    const inventarios = obtenerLista(respuestaInventarios, ['inventories', 'inventarios', 'items']);
+    const lotes = obtenerLista(respuestaLotes, ['lots', 'lotes', 'items']);
+    if (!inventarios || !lotes) {
+        throw new Error('El servidor devolvió datos de inventario inválidos.');
+    }
+    return {
+        inventarios: inventarios.map(inventario => normalizarInventarioApi(inventario, alimentos)),
+        lotes: lotes.map(normalizarLoteApi),
+        alimentos,
+    };
+}
+
+export async function crearInventarioPropio(idAlimento) {
+    const respuesta = await api.post('/api/inventories', {
+        idAlimento: Number(idAlimento),
+        estado: 'disponible',
+    });
+    const inventario = respuesta?.inventory ?? respuesta?.inventario ?? respuesta?.data ?? respuesta;
+    const alimentos = await obtenerAlimentos();
+    return normalizarInventarioApi(inventario, alimentos);
+}
+
+export async function crearLotePropio(datos) {
+    const payload = {
+        idInventario: Number(datos.id_inventario),
+        numeroLote: String(datos.numero_lote ?? '').trim() || undefined,
+        cantidadInicial: Number(datos.cantidad_inicial),
+        cantidadActual: datos.cantidad_actual === '' || datos.cantidad_actual === undefined
+            ? Number(datos.cantidad_inicial)
+            : Number(datos.cantidad_actual),
+        fechaRecepcion: datos.fecha_recepcion || undefined,
+        fechaCaducidad: datos.fecha_caducidad || undefined,
+        fechaConsumoPref: datos.fecha_consumo_pref || undefined,
+    };
+    const respuesta = await api.post('/api/lots', payload);
+    return normalizarLoteApi(respuesta?.lot ?? respuesta?.lote ?? respuesta?.data ?? respuesta);
+}
+
+export async function actualizarLotePropio(idLote, datos) {
+    const respuesta = await api.put(`/api/lots/${encodeURIComponent(idLote)}`, {
+        idInventario: Number(datos.id_inventario),
+        numeroLote: String(datos.numero_lote ?? '').trim() || undefined,
+        cantidadInicial: Number(datos.cantidad_inicial),
+        cantidadActual: datos.cantidad_actual === '' || datos.cantidad_actual === undefined
+            ? Number(datos.cantidad_inicial)
+            : Number(datos.cantidad_actual),
+        fechaRecepcion: datos.fecha_recepcion || undefined,
+        fechaCaducidad: datos.fecha_caducidad || undefined,
+        fechaConsumoPref: datos.fecha_consumo_pref || undefined,
+    });
+    return normalizarLoteApi(respuesta?.lot ?? respuesta?.lote ?? respuesta?.data ?? respuesta);
+}
+
 export async function obtenerDonaciones() {
+    const rol = String(obtenerUsuario()?.role ?? obtenerUsuario()?.rol ?? '').toLocaleLowerCase('es-MX');
     const [respuesta, catalogoAlimentos] = await Promise.all([
-        api.get('/api/donations'),
+        api.get(rol === 'comercio' ? '/api/donations/mine' : '/api/donations'),
         obtenerAlimentos(),
     ]);
     const lista = obtenerLista(respuesta, ['donations', 'donaciones']);
     if (!lista) throw new Error('El servidor devolvió una lista de donaciones inválida.');
     return Promise.all(lista.map(donacion => cargarDonacionCompleta(donacion, catalogoAlimentos)));
+}
+
+export async function obtenerReclamosDonacion(idDonacion) {
+    const respuesta = await api.get(`/api/donations/${encodeURIComponent(idDonacion)}/claims`);
+    const lista = obtenerLista(respuesta, ['claims', 'reclamos', 'items']);
+    if (!lista) throw new Error('El servidor devolvió una lista de reclamos inválida.');
+    return lista;
+}
+
+export async function aceptarSiguienteReclamoDonacion(idDonacion) {
+    return api.post(`/api/donations/${encodeURIComponent(idDonacion)}/claims/accept-next`, undefined);
+}
+
+export async function obtenerMisReclamosDonaciones() {
+    const respuesta = await api.get('/api/donations/claims/mine');
+    const lista = obtenerLista(respuesta, ['claims', 'reclamos', 'items']);
+    if (!lista) throw new Error('El servidor devolvió una lista de reclamos inválida.');
+    return lista.map(reclamo => {
+        const donacion = reclamo.donation ?? reclamo.donacion ?? null;
+        return {
+            ...reclamo,
+            id_donacion: reclamo.idDonacion ?? reclamo.id_donacion
+                ?? reclamo.donationId ?? reclamo.donation_id
+                ?? donacion?.idDonacion ?? donacion?.id_donacion ?? donacion?.id,
+            estado_reclamo: String(reclamo.estadoReclamo ?? reclamo.estado_reclamo
+                ?? reclamo.claimStatus ?? reclamo.claim_status ?? reclamo.estado ?? reclamo.status ?? '')
+                .toLocaleLowerCase('es-MX'),
+            fecha_reclamo: reclamo.fechaReclamo ?? reclamo.fecha_reclamo ?? reclamo.createdAt ?? '',
+            donacion: donacion ? normalizarDonacionApi(donacion, donacion.detalles ?? donacion.details ?? []) : null,
+        };
+    });
+}
+
+export async function obtenerDonacionesRecibidas() {
+    const [respuesta, catalogoAlimentos] = await Promise.all([
+        api.get('/api/donations/received'),
+        obtenerAlimentos(),
+    ]);
+    const lista = obtenerLista(respuesta, ['donations', 'donaciones', 'received', 'recibidas', 'items']);
+    if (!lista) throw new Error('El servidor devolvió una lista de donaciones asignadas inválida.');
+    return Promise.all(lista.map(donacion => cargarDonacionCompleta(
+        donacion.donation ?? donacion.donacion ?? donacion,
+        catalogoAlimentos,
+    )));
+}
+
+export async function confirmarRecepcionDonacion(idDonacion) {
+    return api.put(`/api/donations/${encodeURIComponent(idDonacion)}/receive`, undefined);
 }
 
 function normalizarDetalleDonacionApi(detalle, catalogoAlimentos = []) {
@@ -946,17 +1186,16 @@ export async function obtenerCatalogosBeneficiario() {
     const tiposPreferencia = obtenerLista(datos, ['tiposPreferencia', 'tipos_preferencia']) ?? [];
     const alergias = obtenerLista(datos, ['alergias']) ?? [];
     return {
-        tiposPreferencia: tiposPreferencia.map(tipo => ({
-            ...tipo,
-            id: tipo.idTipoPreferencia ?? tipo.id_tipo_preferencia ?? tipo.id,
-            nombre: tipo.nombreTipoPreferencia ?? tipo.nombre_tipo_preferencia ?? tipo.nombre ?? tipo.descripcion ?? '',
-            descripcion: tipo.descripcion ?? '',
-        })),
-        alergias: alergias.map(alergia => ({
-            ...alergia,
-            id: alergia.idAlergia ?? alergia.id_alergia ?? alergia.id,
-            nombre: alergia.nombreAlergia ?? alergia.nombre_alergia ?? alergia.nombre ?? alergia.descripcion ?? '',
-        })),
+        tiposPreferencia: tiposPreferencia.map(tipo => {
+            const id = tipo.idTipoPreferencia ?? tipo.id_tipo_preferencia ?? tipo.id;
+            const nombre = tipo.nombreTipoPreferencia ?? tipo.nombre_tipo_preferencia ?? tipo.nombre ?? tipo.descripcion ?? '';
+            return { ...tipo, id, nombre: String(nombre).trim(), descripcion: tipo.descripcion ?? '' };
+        }).filter(tipo => Number.isInteger(Number(tipo.id)) && Number(tipo.id) > 0 && tipo.nombre),
+        alergias: alergias.map(alergia => {
+            const id = alergia.idAlergia ?? alergia.id_alergia ?? alergia.id;
+            const nombre = alergia.nombreAlergia ?? alergia.nombre_alergia ?? alergia.nombre ?? alergia.descripcion ?? '';
+            return { ...alergia, id, nombre: String(nombre).trim() };
+        }).filter(alergia => Number.isInteger(Number(alergia.id)) && Number(alergia.id) > 0 && alergia.nombre),
     };
 }
 
@@ -1023,9 +1262,12 @@ export async function registrarCuenta(datos) {
         };
         const telefono = String(datos?.telefono ?? '').trim();
         const colonia = String(datos?.colonia ?? '').trim();
+        const calle = String(datos?.calle ?? '').trim();
+        const numero = String(datos?.numero ?? '').trim();
         if (telefono) cuenta.beneficiario.telefono = telefono;
         if (colonia) cuenta.beneficiario.colonia = colonia;
-        if (direccion) cuenta.beneficiario.direccion = direccion;
+        if (calle) cuenta.beneficiario.calle = calle;
+        if (numero) cuenta.beneficiario.numero = numero;
     } else if (tipoCuenta === 'comercio') {
         const nombreComercial = String(datos?.nombreComercial ?? '').trim();
         if (!nombreComercial) throw new Error('El nombre del comercio es obligatorio.');
@@ -1280,14 +1522,20 @@ function normalizarSolicitudApi(solicitud) {
 function normalizarEntregaApi(entrega) {
     const solicitud = entrega.solicitud ?? entrega.request ?? null;
     const beneficiario = entrega.beneficiario ?? solicitud?.beneficiario ?? null;
+    const fechaEntrega = entrega.fechaEntrega ?? entrega.fecha_entrega ?? null;
+    const estadoOriginal = String(entrega.estado ?? entrega.status ?? '').toLocaleLowerCase('es-MX');
+    const estado = ['entregada', 'completada', 'completed', 'delivered'].includes(estadoOriginal)
+        ? 'Entregada'
+        : ['programada', 'scheduled'].includes(estadoOriginal) || (fechaEntrega && ['pendiente', 'pending'].includes(estadoOriginal))
+            ? 'Programada'
+            : 'Pendiente';
     return {
         ...entrega,
         id_entrega: entrega.idEntrega ?? entrega.id_entrega ?? entrega.id,
         id_solicitud: entrega.idSolicitud ?? entrega.id_solicitud ?? solicitud?.idSolicitud ?? solicitud?.id,
-        fecha_entrega: entrega.fechaEntrega ?? entrega.fecha_entrega ?? null,
+        fecha_entrega: fechaEntrega,
         responsable: entrega.responsable ?? '',
-        estado: String(entrega.estado ?? '').toLocaleLowerCase('es-MX')
-            .replace(/^\p{L}/u, letra => letra.toLocaleUpperCase('es-MX')),
+        estado,
         observaciones: entrega.observaciones ?? '',
         solicitud: solicitud ? normalizarSolicitudApi(solicitud) : null,
         beneficiario: beneficiario ? normalizarBeneficiario(beneficiario) : null,
@@ -1302,6 +1550,18 @@ export async function obtenerSolicitudesApoyo() {
     const lista = obtenerLista(respuesta, ['requests', 'solicitudes', 'items']);
     if (!lista) throw new Error('El servidor devolvió una lista de solicitudes inválida.');
     return lista.map(normalizarSolicitudApi);
+}
+
+export async function obtenerDetalleSolicitudApoyo(idSolicitud) {
+    const id = Number(idSolicitud);
+    if (!Number.isInteger(id) || id <= 0) throw new Error('El ID del pedido no es válido.');
+    const respuesta = await api.get(`/api/requests/${encodeURIComponent(id)}`);
+    const data = respuesta?.data ?? respuesta;
+    const solicitud = data?.request ?? data?.solicitud ?? data;
+    if (!solicitud || typeof solicitud !== 'object' || Array.isArray(solicitud)) {
+        throw new Error('El servidor devolvió un detalle de pedido inválido.');
+    }
+    return normalizarSolicitudApi(solicitud);
 }
 
 export async function obtenerSolicitudesRecibidas() {

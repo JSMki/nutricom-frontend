@@ -1,7 +1,12 @@
 import { usuarioAutenticado } from './main.js';
-import { obtenerSolicitudesApoyo } from './datos.js';
+import { obtenerDetalleSolicitudApoyo, obtenerSolicitudesApoyo } from './datos.js';
+import { crearPaginacion } from './paginacion.js';
 
 const cuerpoTabla = document.getElementById('pedidos-table-body');
+const paginacionPedidos = crearPaginacion(
+    cuerpoTabla.closest('.pedidos-page__table-scroll'),
+    'pedidos',
+);
 const busqueda = document.getElementById('pedidos-search');
 const filtroEstado = document.getElementById('pedidos-status');
 const contadorFiltros = document.getElementById('pedidos-filter-count');
@@ -11,11 +16,13 @@ const detalleTitulo = document.getElementById('pedido-detail-title');
 const detalleMeta = document.getElementById('pedido-detail-meta');
 const detalleEntrega = document.getElementById('pedido-detail-delivery');
 const mensajeSinEntrega = document.getElementById('pedido-detail-delivery-empty');
+const estadoDetalleEntrega = document.getElementById('pedido-detail-delivery-status');
 const detalleAlimentos = document.getElementById('pedido-detail-items');
 const numeroFormato = new Intl.NumberFormat('es-MX');
 let pedidos = [];
 let estadoCarga = 'cargando';
 let errorCarga = '';
+let secuenciaDetalle = 0;
 
 const sidebarToggle = document.getElementById('toggle-sidebar-btn');
 sidebarToggle?.addEventListener('click', () => {
@@ -136,11 +143,13 @@ function crearBotonDetalle(pedido) {
 
 function renderizar() {
     if (estadoCarga === 'cargando') {
+        paginacionPedidos.limpiar();
         contadorResultados.textContent = 'Cargando';
         mostrarMensaje('Cargando pedidos...');
         return;
     }
     if (estadoCarga === 'error') {
+        paginacionPedidos.limpiar();
         contadorResultados.textContent = 'No disponible';
         mostrarMensaje(errorCarga, true);
         return;
@@ -162,12 +171,13 @@ function renderizar() {
 
     contadorFiltros.textContent = `Filtros ${Number(Boolean(termino)) + Number(Boolean(estadoSeleccionado))}`;
     contadorResultados.textContent = `${filtrados.length} ${filtrados.length === 1 ? 'pedido' : 'pedidos'}`;
+    const visibles = paginacionPedidos.paginar(filtrados, renderizar);
     if (!filtrados.length) {
         mostrarMensaje(pedidos.length ? 'No hay pedidos que coincidan con los filtros.' : 'Aún no tienes pedidos.');
         return;
     }
 
-    const filas = filtrados.map(pedido => {
+    const filas = visibles.map(pedido => {
         const fila = document.createElement('tr');
         const prioridad = String(valorDe(pedido, 'prioridad') || '—');
         const estado = String(valorDe(pedido, 'estado') || 'Pendiente');
@@ -212,7 +222,7 @@ function agregarDatoDetalle(etiqueta, valor) {
     detalleMeta.appendChild(contenedor);
 }
 
-function abrirDetalle(pedido) {
+function mostrarDetallePedido(pedido) {
     const prioridad = String(valorDe(pedido, 'prioridad') || '—');
     const estado = String(valorDe(pedido, 'estado') || 'Pendiente');
     const alimentos = listaDeAlimentos(pedido);
@@ -225,13 +235,15 @@ function abrirDetalle(pedido) {
     agregarDatoDetalle('Motivo', valorDe(pedido, 'motivo', 'descripcion'));
     const entrega = valorDe(pedido, 'entrega', 'entrega_detalle', 'entregaDetalle');
     detalleEntrega.replaceChildren();
-    mensajeSinEntrega.hidden = Boolean(entrega && typeof entrega === 'object');
+    mensajeSinEntrega.hidden = true;
     if (entrega && typeof entrega === 'object') {
         agregarDatoEntrega('Fecha de entrega', formatearFecha(valorDe(entrega, 'fecha_entrega', 'fechaEntrega')));
         agregarDatoEntrega('Organización', valorDe(entrega, 'nombre_organizacion', 'nombreOrganizacion'));
         agregarDatoEntrega('Responsable', valorDe(entrega, 'responsable'));
         agregarDatoEntrega('Estado de entrega', valorDe(entrega, 'estado'));
         agregarDatoEntrega('Observaciones', valorDe(entrega, 'observaciones'));
+    } else {
+        mensajeSinEntrega.hidden = false;
     }
     detalleAlimentos.replaceChildren();
 
@@ -253,7 +265,42 @@ function abrirDetalle(pedido) {
             detalleAlimentos.appendChild(fila);
         }
     }
-    modalDetalle.showModal();
+}
+
+async function abrirDetalle(pedido) {
+    const secuencia = ++secuenciaDetalle;
+    mostrarDetallePedido(pedido);
+    estadoDetalleEntrega.classList.remove('pedidos-detail__delivery-status--error');
+    estadoDetalleEntrega.textContent = 'Consultando el estado actualizado de la entrega...';
+    estadoDetalleEntrega.hidden = false;
+    mensajeSinEntrega.hidden = true;
+    if (!modalDetalle.open) modalDetalle.showModal();
+
+    const idSolicitud = valorDe(pedido, 'id_solicitud', 'idSolicitud', 'id');
+    if (!idSolicitud) {
+        estadoDetalleEntrega.classList.add('pedidos-detail__delivery-status--error');
+        estadoDetalleEntrega.textContent = 'No se pudo consultar la entrega: el pedido no tiene un ID válido.';
+        return;
+    }
+
+    try {
+        const detalle = await obtenerDetalleSolicitudApoyo(idSolicitud);
+        if (secuencia !== secuenciaDetalle || !modalDetalle.open) return;
+        const pedidoActualizado = { ...pedido, ...detalle };
+        pedidos = pedidos.map(item =>
+            String(valorDe(item, 'id_solicitud', 'idSolicitud', 'id')) === String(idSolicitud)
+                ? pedidoActualizado
+                : item,
+        );
+        mostrarDetallePedido(pedidoActualizado);
+        renderizar();
+        estadoDetalleEntrega.hidden = true;
+    } catch (error) {
+        if (secuencia !== secuenciaDetalle || !modalDetalle.open) return;
+        mensajeSinEntrega.hidden = true;
+        estadoDetalleEntrega.classList.add('pedidos-detail__delivery-status--error');
+        estadoDetalleEntrega.textContent = `No se pudo actualizar la información de entrega. ${error instanceof Error ? error.message : 'Intenta de nuevo más tarde.'}`;
+    }
 }
 
 function agregarDatoEntrega(etiqueta, valor) {
@@ -281,9 +328,17 @@ async function cargarPedidos() {
     }
 }
 
-busqueda.addEventListener('input', renderizar);
-filtroEstado.addEventListener('change', renderizar);
-document.getElementById('pedido-detail-close').addEventListener('click', () => modalDetalle.close());
+function reiniciarPaginacion() {
+    paginacionPedidos.reiniciar();
+    renderizar();
+}
+
+busqueda.addEventListener('input', reiniciarPaginacion);
+filtroEstado.addEventListener('change', reiniciarPaginacion);
+document.getElementById('pedido-detail-close').addEventListener('click', () => {
+    secuenciaDetalle += 1;
+    modalDetalle.close();
+});
 
 const nombreBeneficiario = usuarioAutenticado?.nombre;
 if (nombreBeneficiario) {

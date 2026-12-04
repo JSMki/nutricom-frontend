@@ -1,7 +1,9 @@
 import './main.js';
 import { obtenerRecetasEconomicas } from './datos.js';
+import { crearPaginacion } from './paginacion.js';
 
 const listaRecetas = document.getElementById('recipes-list');
+const paginacionRecetas = crearPaginacion(listaRecetas, 'recetas');
 const contadorRecetas = document.getElementById('recipes-count');
 const botonesFiltro = [...document.querySelectorAll('[data-filter]')];
 const dialogoDetalle = document.getElementById('recipe-detail');
@@ -94,6 +96,7 @@ function recetasFiltradas() {
 
 function renderizar() {
     const filtradas = recetasFiltradas();
+    const visibles = paginacionRecetas.paginar(filtradas, renderizar);
     contadorRecetas.textContent = `${filtradas.length} ${filtradas.length === 1 ? 'receta' : 'recetas'}`;
     if (!filtradas.length) {
         listaRecetas.replaceChildren(
@@ -101,7 +104,7 @@ function renderizar() {
         );
         return;
     }
-    listaRecetas.replaceChildren(...filtradas.map(crearTarjeta));
+    listaRecetas.replaceChildren(...visibles.map(crearTarjeta));
 }
 
 function abrirDetalle(receta) {
@@ -128,6 +131,7 @@ function abrirDetalle(receta) {
 }
 
 function mostrarError(error) {
+    paginacionRecetas.limpiar();
     contadorRecetas.textContent = 'Recetas no disponibles';
     listaRecetas.replaceChildren(
         crearElemento(
@@ -140,6 +144,7 @@ function mostrarError(error) {
 
 for (const boton of botonesFiltro) {
     boton.addEventListener('click', () => {
+        paginacionRecetas.reiniciar();
         filtroActual = boton.dataset.filter;
         for (const filtro of botonesFiltro) {
             const activo = filtro === boton;

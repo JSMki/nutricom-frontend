@@ -7,10 +7,13 @@ import {
     obtenerCatalogosBeneficiario,
     obtenerPreferenciasBeneficiario,
 } from './datos.js';
+import { crearPaginacion } from './paginacion.js';
 
 const preferenciasLista = document.getElementById('preferencias-list');
+const paginacionPreferencias = crearPaginacion(preferenciasLista, 'preferencias');
 const preferenciasCount = document.getElementById('preferencias-count');
 const alergiasLista = document.getElementById('alergias-list');
+const paginacionAlergias = crearPaginacion(alergiasLista, 'alergias');
 const alergiasCount = document.getElementById('alergias-count');
 const feedback = document.getElementById('bienestar-feedback');
 const dialogo = document.getElementById('preferencia-dialog');
@@ -43,6 +46,7 @@ function mostrarError(mensaje) {
 
 function renderizarPreferencias() {
     preferenciasCount.textContent = `${preferencias.length} ${preferencias.length === 1 ? 'preferencia registrada' : 'preferencias registradas'}`;
+    const visibles = paginacionPreferencias.paginar(preferencias, renderizarPreferencias);
     preferenciasLista.replaceChildren();
 
     if (preferencias.length === 0) {
@@ -52,7 +56,7 @@ function renderizarPreferencias() {
         return;
     }
 
-    for (const preferencia of preferencias) {
+    for (const preferencia of visibles) {
         const tarjeta = document.createElement('article');
         tarjeta.className = 'bienestar-page__preference';
         const encabezado = document.createElement('div');
@@ -80,6 +84,7 @@ function renderizarPreferencias() {
 function renderizarAlergias() {
     const declaradas = alergias.filter(alergia => alergia.declarada).length;
     alergiasCount.textContent = `${declaradas} ${declaradas === 1 ? 'declarada' : 'declaradas'}`;
+    const visibles = paginacionAlergias.paginar(alergias, renderizarAlergias);
     alergiasLista.replaceChildren();
 
     if (alergias.length === 0) {
@@ -87,7 +92,7 @@ function renderizarAlergias() {
         return;
     }
 
-    for (const alergia of alergias) {
+    for (const alergia of visibles) {
         const tarjeta = document.createElement('article');
         tarjeta.className = `bienestar-page__allergy${alergia.declarada ? ' bienestar-page__allergy--declared' : ''}`;
         tarjeta.appendChild(crearTexto('strong', 'bienestar-page__allergy-name', alergia.nombre));
@@ -155,6 +160,11 @@ async function cargarCatalogoPreferencias() {
     for (const tipo of catalogos.tiposPreferencia) {
         selector.append(new Option(tipo.nombre, String(tipo.id)));
     }
+    selector.disabled = catalogos.tiposPreferencia.length === 0;
+    if (catalogos.tiposPreferencia.length === 0) {
+        feedbackFormulario.textContent = 'El catálogo no tiene preferencias disponibles.';
+        feedbackFormulario.hidden = false;
+    }
 }
 
 document.getElementById('preferencia-dialog-close').addEventListener('click', () => dialogo.close());
@@ -184,5 +194,7 @@ try {
     await cargarCatalogoPreferencias();
     await recargarDatos();
 } catch (error) {
+    paginacionPreferencias.limpiar();
+    paginacionAlergias.limpiar();
     mostrarError(error instanceof Error ? error.message : 'No se pudieron cargar las preferencias y alergias.');
 }

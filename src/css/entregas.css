@@ -1,6 +1,10 @@
 @import './global.css';
 @import './home.css';
 
+[hidden] {
+  display: none !important;
+}
+
 .deliveries-page__main {
   display: grid;
   width: 100%;
@@ -226,6 +230,23 @@
   height: 110px;
   color: var(--color-text-muted) !important;
   text-align: center;
+}
+
+.deliveries-page__empty-action {
+  display: inline-flex;
+  min-height: 36px;
+  align-items: center;
+  margin-top: 12px;
+  padding: 0 13px;
+  border-radius: 7px;
+  background: var(--color-secondary);
+  color: #ffffff;
+  font-size: 10px;
+  font-weight: 650;
+}
+
+.deliveries-page__empty-action:hover {
+  background: var(--color-primary);
 }
 
 .deliveries-page__feedback {
