@@ -1,5 +1,6 @@
 // src/js/datos.js
-import { api } from './api.js';
+import { ApiError, api } from './api.js';
+import { obtenerUsuario } from './sesion.js';
 
 const alimentosResumen = [
     { id: 1, nombre: "Manzana Red", cantidad_disponible: 150, estado: "disponible" },
@@ -17,12 +18,13 @@ let donaciones = [];
 
 // Función para obtener los widgets del Home
 export async function obtenerResumenDashboard() {
-    const kilosRecuperados = alimentosResumen.reduce((acc, item) => acc + item.cantidad_disponible, 0);
-    const productosPorCaducar = alimentosResumen.filter(a => a.estado === 'por caducar').length;
-    const familiasBeneficiadas = beneficiarios.length;
-    const donacionesPendientes = donaciones.filter(d => d.estado === 'pendiente').length;
-    
-    return { kilosRecuperados, productosPorCaducar, familiasBeneficiadas, donacionesPendientes };
+    return {
+        disponible: false,
+        kilosRecuperados: null,
+        productosPorCaducar: null,
+        familiasBeneficiadas: null,
+        donacionesPendientes: null,
+    };
 }
 
 const categorias = [
@@ -103,9 +105,6 @@ const unidades_medida = [
 let inventarios = [];
 let lotes = [];
 
-// TODO: Sustituir por la organización asociada al usuario autenticado cuando la API la proporcione.
-export const ORGANIZACION_ACTUAL = { id_organizacion: 1 };
-
 const claveDonacionesGuardadas = "nutricom.donaciones";
 let detallesDonaciones = [];
 
@@ -180,12 +179,10 @@ function guardarDonaciones(
     }
 }
 
-({
-    donaciones,
-    detalles: detallesDonaciones,
-    inventarios,
-    lotes
-} = cargarDonaciones());
+donaciones = [...donacionesIniciales, ...donacionesDisponiblesIniciales];
+detallesDonaciones = [...detallesDonacionesIniciales, ...detalle_donaciones];
+inventarios = [];
+lotes = [];
 
 const claveAlimentosGuardados = "nutricom.alimentos";
 
@@ -207,7 +204,7 @@ function cargarAlimentosCatalogo() {
     return alimentosParseados;
 }
 
-let alimentos = cargarAlimentosCatalogo();
+let alimentos = alimentosIniciales.map(alimento => ({ ...alimento }));
 
 function guardarAlimentosCatalogo() {
     if (typeof localStorage !== "undefined") {
@@ -215,7 +212,7 @@ function guardarAlimentosCatalogo() {
     }
 }
 
-function normalizarDatosAlimento(datos) {
+function normalizarDatosAlimento(datos, categoriasApi, unidadesApi) {
     if (!datos || typeof datos !== "object") {
         throw new Error("Los datos del alimento no son válidos.");
     }
@@ -225,41 +222,109 @@ function normalizarDatosAlimento(datos) {
         throw new Error("Completa todos los valores nutricionales.");
     }
 
-    const alimento = {
-        id_categoria: Number(datos.id_categoria),
-        nombre_alimento: String(datos.nombre_alimento ?? "").trim(),
-        descripcion: String(datos.descripcion ?? "").trim(),
-        unidad_medida: String(datos.unidad_medida ?? "").trim(),
-        calorias_porcion: Number(datos.calorias_porcion),
-        proteinas: Number(datos.proteinas),
-        carbohidratos: Number(datos.carbohidratos),
-        grasas: Number(datos.grasas),
-        estado: String(datos.estado ?? "").trim()
-    };
+    const idCategoria = Number(datos.id_categoria);
+    const idUnidad = Number(datos.id_unidad)
+        || unidadesApi.find(unidad => normalizarUnidad(unidad.nombre_unidad) === normalizarUnidad(datos.unidad_medida)
+            || normalizarUnidad(unidad.abreviatura) === normalizarUnidad(datos.unidad_medida))?.id_unidad;
+    const nombreAlimento = String(datos.nombre_alimento ?? "").trim();
+    const estado = String(datos.estado ?? "").trim().toLocaleLowerCase('es-MX');
 
-    if (!categorias.some(categoria => categoria.id_categoria === alimento.id_categoria)) {
+    if (!categoriasApi.some(categoria => categoria.id_categoria === idCategoria)) {
         throw new Error("Selecciona una categoría válida para el alimento.");
     }
-    if (!alimento.nombre_alimento || !alimento.unidad_medida) {
+    if (!nombreAlimento || !idUnidad) {
         throw new Error("El nombre y la unidad de medida son obligatorios.");
     }
-    if (!["disponible", "agotado"].includes(alimento.estado)) {
+    if (!['activo', 'inactivo'].includes(estado)) {
         throw new Error("Selecciona un estado válido para el alimento.");
     }
-    if ([alimento.calorias_porcion, alimento.proteinas, alimento.carbohidratos, alimento.grasas]
+    const valoresNumericos = [datos.calorias_porcion, datos.proteinas, datos.carbohidratos, datos.grasas].map(Number);
+    if (valoresNumericos
         .some(valor => !Number.isFinite(valor) || valor < 0)) {
         throw new Error("Los valores nutricionales deben ser números iguales o mayores a cero.");
     }
 
-    return alimento;
+    return {
+        nombreAlimento,
+        descripcion: String(datos.descripcion ?? '').trim(),
+        idCategoria,
+        idUnidad,
+        caloriasPorcion: Number(datos.calorias_porcion),
+        proteinas: Number(datos.proteinas),
+        carbohidratos: Number(datos.carbohidratos),
+        grasas: Number(datos.grasas),
+        estado,
+    };
+}
+
+function obtenerLista(respuesta, claves = []) {
+    if (Array.isArray(respuesta)) return respuesta;
+    for (const clave of ['data', ...claves]) {
+        if (Array.isArray(respuesta?.[clave])) return respuesta[clave];
+    }
+    return null;
+}
+
+function normalizarCategoria(categoria) {
+    const estado = String(categoria.estado ?? '').toLocaleLowerCase('es-MX');
+    return {
+        ...categoria,
+        id_categoria: categoria.idCategoria ?? categoria.id_categoria ?? categoria.id,
+        nombre_categoria: categoria.nombreCategoria ?? categoria.nombre_categoria ?? categoria.nombre ?? '',
+        estado: estado === 'activo' ? 'activa' : estado === 'inactivo' ? 'inactiva' : estado,
+    };
+}
+
+function normalizarUnidadApi(unidad) {
+    return {
+        ...unidad,
+        id_unidad: unidad.idUnidad ?? unidad.id_unidad ?? unidad.id,
+        nombre_unidad: unidad.nombreUnidad ?? unidad.nombre_unidad ?? unidad.nombre ?? '',
+        abreviatura: unidad.abreviatura ?? unidad.simbolo ?? '',
+    };
+}
+
+function normalizarAlimento(alimento, unidadesApi) {
+    const idUnidad = alimento.idUnidad ?? alimento.id_unidad;
+    const unidad = unidadesApi.find(item => Number(item.id_unidad) === Number(idUnidad));
+    return {
+        ...alimento,
+        id_alimento: alimento.idAlimento ?? alimento.id_alimento ?? alimento.id,
+        id_categoria: alimento.idCategoria ?? alimento.id_categoria,
+        id_unidad: idUnidad,
+        nombre_alimento: alimento.nombreAlimento ?? alimento.nombre_alimento ?? alimento.nombre ?? '',
+        descripcion: alimento.descripcion ?? '',
+        unidad_medida: alimento.unidadMedida ?? alimento.unidad_medida ?? unidad?.nombre_unidad ?? '',
+        calorias_porcion: alimento.caloriasPorcion ?? alimento.calorias_porcion ?? 0,
+        proteinas: alimento.proteinas ?? 0,
+        carbohidratos: alimento.carbohidratos ?? 0,
+        grasas: alimento.grasas ?? 0,
+        estado: String(alimento.estado ?? '').toLocaleLowerCase('es-MX'),
+    };
 }
 
 export async function obtenerCategorias() {
-    return categorias.map(categoria => ({ ...categoria }));
+    const respuesta = await api.get('/api/categories');
+    const lista = obtenerLista(respuesta, ['categories', 'categorias']);
+    if (!lista) throw new Error('El servidor devolvió un catálogo de categorías inválido.');
+    return lista.map(normalizarCategoria);
 }
 
 export async function obtenerAlimentos() {
-    return alimentos.map(alimento => ({ ...alimento }));
+    const [respuesta, unidades] = await Promise.all([
+        api.get('/api/foods'),
+        obtenerUnidades(),
+    ]);
+    const lista = obtenerLista(respuesta, ['foods', 'alimentos']);
+    if (!lista) throw new Error('El servidor devolvió un catálogo de alimentos inválido.');
+    return lista.map(alimento => normalizarAlimento(alimento, unidades));
+}
+
+export async function obtenerUnidades() {
+    const respuesta = await api.get('/api/units');
+    const lista = obtenerLista(respuesta, ['units', 'unidades']);
+    if (!lista) throw new Error('El servidor devolvió un catálogo de unidades inválido.');
+    return lista.map(normalizarUnidadApi);
 }
 
 const recetasEconomicas = [
@@ -330,20 +395,53 @@ const recetasEconomicas = [
 ];
 
 export async function obtenerRecetasEconomicas() {
-    return recetasEconomicas.map(receta => ({
-        ...receta,
-        ingredientes: receta.ingredientes.map(ingrediente => ({ ...ingrediente })),
-        preparacion: [...receta.preparacion],
+    const usuario = obtenerUsuario();
+    const rol = String(usuario?.role ?? usuario?.rol ?? '').toLocaleLowerCase('es-MX');
+    const respuesta = await api.get(rol === 'beneficiario' ? '/api/recipes/recommended' : '/api/recipes');
+    const lista = obtenerLista(respuesta, ['recipes', 'recetas']);
+    if (!lista) throw new Error('El servidor devolvió una lista de recetas inválida.');
+    return Promise.all(lista.map(async receta => {
+        const id = receta.idReceta ?? receta.id_receta ?? receta.id;
+        const respuestaIngredientes = await api.get(`/api/recipes/${encodeURIComponent(id)}/ingredients`);
+        const ingredientes = obtenerLista(respuestaIngredientes, ['ingredients', 'ingredientes']) ?? [];
+        return {
+            ...receta,
+            id,
+            nombre: receta.nombreReceta ?? receta.nombre_receta ?? receta.nombre ?? '',
+            tiempoMinutos: receta.tiempoPreparacion ?? receta.tiempo_preparacion ?? 0,
+            porciones: receta.porciones ?? 0,
+            costoEstimado: receta.costoEstimado ?? receta.costo_estimado ?? 0,
+            imagen: receta.imagen ?? '',
+            textoAlternativo: receta.nombreReceta ?? receta.nombre_receta ?? receta.nombre ?? 'Receta',
+            ingredientes: ingredientes.map(ingrediente => ({
+                ...ingrediente,
+                nombre: ingrediente.nombreAlimento ?? ingrediente.nombre_alimento ?? ingrediente.nombre ?? '',
+                cantidad: ingrediente.cantidadTexto ?? ingrediente.cantidad_texto ?? ingrediente.cantidad ?? '',
+            })),
+            propuesta: receta.propuesta ?? '',
+        };
     }));
 }
 
 export async function obtenerAlimento(id) {
-    const alimento = alimentos.find(item => item.id_alimento === Number(id));
-    return alimento ? { ...alimento } : null;
+    const [respuesta, unidades] = await Promise.all([
+        api.get(`/api/foods/${encodeURIComponent(id)}`),
+        obtenerUnidades(),
+    ]);
+    const alimento = respuesta?.alimento ?? respuesta?.data ?? respuesta;
+    return alimento && typeof alimento === 'object' ? normalizarAlimento(alimento, unidades) : null;
 }
 
 export async function obtenerComercios() {
-    return comercios.map(comercio => ({ ...comercio }));
+    const respuesta = await api.get('/api/commerces');
+    const lista = obtenerLista(respuesta, ['commerces', 'comercios']);
+    if (!lista) throw new Error('El servidor devolvió una lista de comercios inválida.');
+    return lista.map(normalizarComercio).map(comercio => ({
+        ...comercio,
+        nombre_comercial: comercio.nombreComercial,
+        razon_social: comercio.razonSocial,
+        tipo_comercio: comercio.tipoComercio,
+    }));
 }
 
 function normalizarOrganizacion(organizacion) {
@@ -352,6 +450,37 @@ function normalizarOrganizacion(organizacion) {
         id_organizacion: organizacion.idOrganizacion ?? organizacion.id_organizacion ?? organizacion.id,
         nombre_organizacion: organizacion.nombreOrganizacion ?? organizacion.nombre_organizacion,
         tipo_organizacion: organizacion.tipoOrganizacion ?? organizacion.tipo_organizacion,
+        estado: organizacion.estado ?? organizacion.status ?? '',
+    };
+}
+
+function normalizarBeneficiario(beneficiario) {
+    return {
+        ...beneficiario,
+        id_beneficiario: beneficiario.idBeneficiario ?? beneficiario.id_beneficiario ?? beneficiario.id,
+        nombre: beneficiario.nombre ?? beneficiario.name ?? '',
+        apellido: beneficiario.apellido ?? '',
+        apellidoMaterno: beneficiario.apellidoMaterno ?? beneficiario.apellido_materno ?? '',
+        telefono: beneficiario.telefono ?? '',
+        correo: beneficiario.correo ?? beneficiario.email ?? '',
+        numeroIntegrantes: beneficiario.numeroIntegrantes ?? beneficiario.numero_integrantes ?? '',
+        idColonia: beneficiario.idColonia ?? beneficiario.id_colonia ?? '',
+        colonia: beneficiario.colonia ?? '',
+        calle: beneficiario.calle ?? '',
+        numero: beneficiario.numero ?? '',
+        direccion: beneficiario.direccion ?? '',
+    };
+}
+
+function normalizarComercio(comercio) {
+    return {
+        ...comercio,
+        id_comercio: comercio.idComercio ?? comercio.id_comercio ?? comercio.id,
+        nombreComercial: comercio.nombreComercial ?? comercio.nombre_comercial ?? '',
+        razonSocial: comercio.razonSocial ?? comercio.razon_social ?? '',
+        tipoComercio: comercio.tipoComercio ?? comercio.tipo_comercio ?? '',
+        direccion: comercio.direccion ?? '',
+        colonia: comercio.colonia ?? '',
     };
 }
 
@@ -381,16 +510,108 @@ export async function actualizarOrganizacionMia(datos) {
     return normalizarOrganizacion(await api.put('/api/organizaciones/mia', datos));
 }
 
+export async function obtenerBeneficiarioMio() {
+    const respuesta = await api.get('/api/beneficiarios/mia');
+    const perfil = respuesta?.beneficiario ?? respuesta?.data ?? respuesta;
+    if (!perfil || typeof perfil !== 'object') {
+        throw new Error('El servidor devolvió un perfil de beneficiario inválido.');
+    }
+    return normalizarBeneficiario(perfil);
+}
+
+export async function crearBeneficiarioMio(datos) {
+    const respuesta = await api.post('/api/beneficiarios', datos);
+    const perfil = respuesta?.beneficiario ?? respuesta?.data ?? respuesta;
+    return normalizarBeneficiario(perfil);
+}
+
+export async function actualizarBeneficiarioMio(datos) {
+    const respuesta = await api.put('/api/beneficiarios/mia', datos);
+    const perfil = respuesta?.beneficiario ?? respuesta?.data ?? respuesta;
+    return normalizarBeneficiario(perfil);
+}
+
+export async function obtenerComercioMio() {
+    const respuesta = await api.get('/api/commerces/mine');
+    const perfil = respuesta?.comercio ?? respuesta?.data ?? respuesta;
+    if (!perfil || typeof perfil !== 'object') {
+        throw new Error('El servidor devolvió un perfil de comercio inválido.');
+    }
+    return normalizarComercio(perfil);
+}
+
+export async function crearComercioMio(datos) {
+    const respuesta = await api.post('/api/commerces', datos);
+    const perfil = respuesta?.comercio ?? respuesta?.data ?? respuesta;
+    return normalizarComercio(perfil);
+}
+
+export async function actualizarComercioMio(datos) {
+    const respuesta = await api.put('/api/commerces/mine', datos);
+    const perfil = respuesta?.comercio ?? respuesta?.data ?? respuesta;
+    return normalizarComercio(perfil);
+}
+
 export async function obtenerDonaciones() {
-    const organizaciones = await obtenerOrganizaciones();
-    return donaciones.map(donacion => ({
+    const respuesta = await api.get('/api/donations');
+    const lista = obtenerLista(respuesta, ['donations', 'donaciones']);
+    if (!lista) throw new Error('El servidor devolvió una lista de donaciones inválida.');
+    return Promise.all(lista.map(cargarDonacionCompleta));
+}
+
+function normalizarDetalleDonacionApi(detalle) {
+    return {
+        ...detalle,
+        id_donacion: detalle.idDonacion ?? detalle.id_donacion,
+        id_alimento: detalle.idAlimento ?? detalle.id_alimento,
+        nombre_alimento: detalle.nombreAlimento ?? detalle.nombre_alimento ?? detalle.foodName ?? '',
+        cantidad: detalle.cantidad ?? detalle.quantity ?? 0,
+        fecha_caducidad: detalle.fechaCaducidad ?? detalle.fecha_caducidad ?? null,
+        fecha_consumo_preferente: detalle.fechaConsumoPref ?? detalle.fechaConsumoPreferente
+            ?? detalle.fecha_consumo_preferente ?? null,
+        unidad_medida: detalle.unidadMedida ?? detalle.unidad_medida ?? '',
+        abreviatura: detalle.abreviatura ?? detalle.unitAbbreviation ?? detalle.unidadMedida ?? '',
+    };
+}
+
+function normalizarDonacionApi(donacion, detalles = []) {
+    const comercioApi = donacion.comercio ?? donacion.commerce ?? {
+        idComercio: donacion.idComercio ?? donacion.id_comercio,
+        nombreComercial: donacion.nombreComercial ?? donacion.nombre_comercial,
+        tipoComercio: donacion.tipoComercio ?? donacion.tipo_comercio,
+        direccion: donacion.direccionComercio ?? '',
+        colonia: donacion.coloniaComercio ?? '',
+    };
+    const organizacion = donacion.organizacion ?? donacion.organization ?? null;
+    return {
         ...donacion,
-        nombre_comercial: comercios.find(comercio => comercio.id_comercio === donacion.id_comercio)?.nombre_comercial ?? "Comercio no disponible",
-        nombre_organizacion: organizaciones.find(organizacion => Number(organizacion.id_organizacion) === Number(donacion.id_organizacion))?.nombre_organizacion ?? null,
-        detalles: detallesDonaciones
-            .filter(detalle => detalle.id_donacion === donacion.id_donacion)
-            .map(resolverDetalleDonacion)
-    }));
+        id_donacion: donacion.idDonacion ?? donacion.id_donacion ?? donacion.id,
+        id_comercio: donacion.idComercio ?? donacion.id_comercio ?? comercioApi.idComercio ?? comercioApi.id_comercio,
+        id_organizacion: donacion.idOrganizacion ?? donacion.id_organizacion ?? organizacion?.idOrganizacion ?? null,
+        fecha_donacion: donacion.fechaDonacion ?? donacion.fecha_donacion ?? donacion.createdAt ?? '',
+        cantidad_total: donacion.cantidadTotal ?? donacion.cantidad_total ?? donacion.total ?? 0,
+        estado: String(donacion.estado ?? '').toLocaleLowerCase('es-MX'),
+        observaciones: donacion.observaciones ?? '',
+        nombre_comercial: comercioApi.nombreComercial ?? comercioApi.nombre_comercial ?? donacion.nombreComercial ?? '',
+        nombre_organizacion: organizacion?.nombreOrganizacion ?? organizacion?.nombre_organizacion
+            ?? donacion.nombreOrganizacion ?? null,
+        comercio: {
+            ...normalizarComercio(comercioApi),
+            nombre_comercial: comercioApi.nombreComercial ?? comercioApi.nombre_comercial ?? '',
+            tipo_comercio: comercioApi.tipoComercio ?? comercioApi.tipo_comercio ?? '',
+        },
+        detalles: detalles.map(normalizarDetalleDonacionApi),
+    };
+}
+
+async function cargarDonacionCompleta(donacion) {
+    const id = donacion.idDonacion ?? donacion.id_donacion ?? donacion.id;
+    let detalles = donacion.detalles ?? donacion.details ?? [];
+    if (!Array.isArray(detalles) || detalles.length === 0) {
+        const respuesta = await api.get(`/api/donations/${encodeURIComponent(id)}/details`);
+        detalles = obtenerLista(respuesta, ['details', 'detalles', 'foods']) ?? [];
+    }
+    return normalizarDonacionApi(donacion, detalles);
 }
 
 function normalizarUnidad(texto) {
@@ -452,14 +673,21 @@ function resolverDonacion(donacion) {
 }
 
 export async function obtenerDonacionesDisponibles() {
-    return donaciones
-        .filter(donacion => donacion.estado === "disponible" && donacion.id_organizacion == null)
-        .map(resolverDonacion);
+    const respuesta = await api.get('/api/donations?estado=disponible');
+    const lista = obtenerLista(respuesta, ['donations', 'donaciones']);
+    if (!lista) throw new Error('El servidor devolvió una lista de donaciones inválida.');
+    return Promise.all(lista.map(cargarDonacionCompleta));
 }
 
 export async function obtenerDonacion(id_donacion) {
-    const donacion = donaciones.find(item => Number(item.id_donacion) === Number(id_donacion));
-    return resolverDonacion(donacion);
+    try {
+        const respuesta = await api.get(`/api/donations/${encodeURIComponent(id_donacion)}`);
+        const donacion = respuesta?.donation ?? respuesta?.donacion ?? respuesta?.data ?? respuesta;
+        return cargarDonacionCompleta(donacion);
+    } catch (error) {
+        if (error instanceof ApiError && error.status === 404) return null;
+        throw error;
+    }
 }
 
 function validarFechaDetalle(fecha, etiqueta, hoy) {
@@ -491,136 +719,12 @@ function obtenerFechaLocal() {
 }
 
 export async function reclamarDonacion(id_donacion, id_organizacion) {
-    const datosActuales = cargarDonaciones();
-    donaciones = datosActuales.donaciones;
-    detallesDonaciones = datosActuales.detalles;
-    inventarios = datosActuales.inventarios;
-    lotes = datosActuales.lotes;
-
-    const idDonacion = Number(id_donacion);
-    const idOrganizacion = Number(id_organizacion);
-    const donacion = donaciones.find(item => Number(item.id_donacion) === idDonacion);
-    if (!donacion) {
-        throw new Error("No se encontró la donación que intentas reclamar.");
-    }
-    if (donacion.estado !== "disponible" || donacion.id_organizacion != null) {
-        throw new Error("Esta donación ya no está disponible para reclamar.");
-    }
-    const organizaciones = await obtenerOrganizaciones();
-    if (!Number.isInteger(idOrganizacion)
-        || !organizaciones.some(item => Number(item.id_organizacion) === idOrganizacion)) {
-        throw new Error("No se encontró una organización válida para recibir la donación.");
-    }
-
-    const detalles = detallesDonaciones.filter(detalle => Number(detalle.id_donacion) === idDonacion);
-    if (!detalles.length) {
-        throw new Error("La donación no tiene alimentos registrados y no puede reclamarse.");
-    }
-    const detallesValidados = detalles.map(detalle => {
-        const fecha_caducidad = detalle.fecha_caducidad || null;
-        const fecha_consumo_preferente = detalle.fecha_consumo_preferente || null;
-        const cantidad = Number(detalle.cantidad);
-        if (!Number.isFinite(cantidad) || cantidad <= 0) {
-            throw new Error("La cantidad de cada alimento debe ser mayor que cero.");
-        }
-        if (!fecha_caducidad && !fecha_consumo_preferente) {
-            throw new Error("Cada alimento debe tener fecha de caducidad o fecha de consumo preferente.");
-        }
-        return {
-            id_alimento: Number(detalle.id_alimento),
-            fecha_caducidad,
-            fecha_consumo_preferente,
-            cantidad
-        };
-    });
-
-    const hoy = obtenerFechaLocal();
-    const fecha_recepcion = hoy;
-    const fecha_actualizacion = new Date().toISOString();
-    const inventariosActualizados = inventarios.map(item => ({ ...item }));
-    const lotesActualizados = lotes.map(item => ({ ...item }));
-    let siguienteInventario = inventariosActualizados.reduce(
-        (maximo, item) => Math.max(maximo, Number(item.id_inventario) || 0),
-        0,
-    ) + 1;
-    let siguienteLote = lotesActualizados.reduce(
-        (maximo, item) => Math.max(maximo, Number(item.id_lote) || 0),
-        0,
-    ) + 1;
-
-    const folioDonacion = `DON-${String(idDonacion).padStart(4, "0")}`;
-    for (const [indice, detalle] of detallesValidados.entries()) {
-        let inventario = inventariosActualizados.find(item =>
-            Number(item.id_organizacion) === idOrganizacion
-            && Number(item.id_alimento) === detalle.id_alimento
-        );
-        if (!inventario) {
-            inventario = {
-                id_inventario: siguienteInventario++,
-                id_organizacion: idOrganizacion,
-                id_alimento: detalle.id_alimento,
-                cantidad_disponible: 0,
-                fecha_actualizacion,
-                estado: "disponible"
-            };
-            inventariosActualizados.push(inventario);
-        }
-        inventario.cantidad_disponible = Number(inventario.cantidad_disponible) + detalle.cantidad;
-        inventario.fecha_actualizacion = fecha_actualizacion;
-        inventario.estado = "disponible";
-        lotesActualizados.push({
-            id_lote: siguienteLote++,
-            id_inventario: inventario.id_inventario,
-            numero_lote: `${folioDonacion}-${String(indice + 1).padStart(2, "0")}`,
-            fecha_recepcion,
-            fecha_caducidad: detalle.fecha_caducidad,
-            fecha_consumo_preferente: detalle.fecha_consumo_preferente,
-            cantidad_inicial: detalle.cantidad,
-            cantidad_actual: detalle.cantidad
-        });
-    }
-
-    const donacionesActualizadas = donaciones.map(item => Number(item.id_donacion) === idDonacion
-        ? { ...item, id_organizacion: idOrganizacion, estado: "recibida" }
-        : item);
-    guardarDonaciones(donacionesActualizadas, detallesDonaciones, inventariosActualizados, lotesActualizados);
-    donaciones = donacionesActualizadas;
-    inventarios = inventariosActualizados;
-    lotes = lotesActualizados;
-    return resolverDonacion(donaciones.find(item => Number(item.id_donacion) === idDonacion));
+    return api.post(`/api/donations/${encodeURIComponent(id_donacion)}/claims`, {});
 }
 
 export async function crearDonacion(datos) {
     if (!datos || typeof datos !== "object") {
         throw new Error("Los datos de la donación no son válidos.");
-    }
-
-    const id_comercio = Number(datos.id_comercio);
-    const id_organizacion = datos.id_organizacion === "" || datos.id_organizacion == null
-        ? null
-        : Number(datos.id_organizacion);
-    const fecha_donacion = String(datos.fecha_donacion ?? "").trim();
-    const observaciones = String(datos.observaciones ?? "").trim();
-
-    if (!comercios.some(comercio => comercio.id_comercio === id_comercio)) {
-        throw new Error("Selecciona un comercio válido.");
-    }
-    if (id_organizacion !== null) {
-        const organizaciones = await obtenerOrganizaciones();
-        if (!organizaciones.some(organizacion => Number(organizacion.id_organizacion) === id_organizacion)) {
-            throw new Error("Selecciona una organización válida o deja la donación sin asignar.");
-        }
-    }
-    const [anio, mes, dia] = fecha_donacion.split("-").map(Number);
-    const fechaValidada = new Date(Date.UTC(anio, mes - 1, dia));
-    if (
-        !/^\d{4}-\d{2}-\d{2}$/.test(fecha_donacion)
-        || Number.isNaN(fechaValidada.getTime())
-        || fechaValidada.getUTCFullYear() !== anio
-        || fechaValidada.getUTCMonth() !== mes - 1
-        || fechaValidada.getUTCDate() !== dia
-    ) {
-        throw new Error("Selecciona una fecha de donación válida.");
     }
     if (!Array.isArray(datos.detalles) || datos.detalles.length === 0) {
         throw new Error("Agrega al menos un alimento a la donación.");
@@ -631,10 +735,7 @@ export async function crearDonacion(datos) {
     const detallesValidados = datos.detalles.map(detalle => {
         const id_alimento = Number(detalle.id_alimento);
         const cantidad = Number(detalle.cantidad);
-        const alimento = alimentos.find(item => item.id_alimento === id_alimento);
-        if (!Number.isInteger(id_alimento) || !alimento || alimento.estado === "agotado") {
-            throw new Error("Selecciona un alimento válido y disponible en cada detalle.");
-        }
+        if (!Number.isInteger(id_alimento) || id_alimento <= 0) throw new Error('Selecciona un alimento válido.');
         if (idsAlimentos.has(id_alimento)) {
             throw new Error("No repitas el mismo alimento; ajusta su cantidad en una sola línea.");
         }
@@ -651,61 +752,36 @@ export async function crearDonacion(datos) {
             throw new Error("Indica la fecha de caducidad o la de consumo preferente para cada alimento.");
         }
         idsAlimentos.add(id_alimento);
-        return { id_alimento, cantidad, fecha_caducidad, fecha_consumo_preferente };
+        return {
+            idAlimento: id_alimento,
+            cantidad,
+            fechaCaducidad: fecha_caducidad,
+            fechaConsumoPref: fecha_consumo_preferente,
+        };
     });
-
-    const cantidad_total = detallesValidados.reduce((total, detalle) => total + detalle.cantidad, 0);
-    const id_donacion = donaciones.reduce(
-        (maximo, donacion) => Math.max(maximo, Number(donacion.id_donacion) || 0),
-        0,
-    ) + 1;
-    const nuevaDonacion = {
-        id_donacion,
-        id_comercio,
-        id_organizacion,
-        fecha_donacion,
-        cantidad_total,
-        estado: "disponible",
-        observaciones
-    };
-
-    const nuevasDonaciones = [nuevaDonacion, ...donaciones];
-    const nuevosDetalles = [
-        ...detallesValidados.map(detalle => ({ id_donacion, ...detalle })),
-        ...detallesDonaciones
-    ];
-    guardarDonaciones(nuevasDonaciones, nuevosDetalles);
-    donaciones = nuevasDonaciones;
-    detallesDonaciones = nuevosDetalles;
-    return (await obtenerDonaciones()).find(
-        donacion => Number(donacion.id_donacion) === Number(id_donacion),
-    );
+    const respuesta = await api.post('/api/donations', {
+        observaciones: String(datos.observaciones ?? '').trim(),
+        detalles: detallesValidados,
+    });
+    const creada = respuesta?.donation ?? respuesta?.donacion ?? respuesta?.data ?? respuesta;
+    const id = creada?.idDonacion ?? creada?.id_donacion ?? creada?.id;
+    return id ? cargarDonacionCompleta(creada) : normalizarDonacionApi(creada, detallesValidados);
 }
 
 export async function crearAlimento(datos) {
-    const alimento = normalizarDatosAlimento(datos);
-    const id_alimento = alimentos.reduce((maximo, item) => Math.max(maximo, item.id_alimento), 0) + 1;
-    const nuevoAlimento = { id_alimento, ...alimento };
-
-    alimentos = [nuevoAlimento, ...alimentos];
-    guardarAlimentosCatalogo();
-    return { ...nuevoAlimento };
+    const [categoriasApi, unidadesApi] = await Promise.all([obtenerCategorias(), obtenerUnidades()]);
+    const payload = normalizarDatosAlimento(datos, categoriasApi, unidadesApi);
+    const respuesta = await api.post('/api/foods', payload);
+    const alimento = respuesta?.food ?? respuesta?.alimento ?? respuesta?.data ?? respuesta;
+    return normalizarAlimento(alimento, unidadesApi);
 }
 
 export async function actualizarAlimento(id, datos) {
-    const id_alimento = Number(id);
-    const indice = alimentos.findIndex(item => item.id_alimento === id_alimento);
-    if (indice === -1) {
-        throw new Error(`No se encontró el alimento con ID ${id}.`);
-    }
-
-    const alimentoActualizado = {
-        id_alimento,
-        ...normalizarDatosAlimento(datos)
-    };
-    alimentos = alimentos.map((item, index) => index === indice ? alimentoActualizado : item);
-    guardarAlimentosCatalogo();
-    return { ...alimentoActualizado };
+    const [categoriasApi, unidadesApi] = await Promise.all([obtenerCategorias(), obtenerUnidades()]);
+    const payload = normalizarDatosAlimento(datos, categoriasApi, unidadesApi);
+    const respuesta = await api.put(`/api/foods/${encodeURIComponent(id)}`, payload);
+    const alimento = respuesta?.food ?? respuesta?.alimento ?? respuesta?.data ?? respuesta;
+    return normalizarAlimento(alimento, unidadesApi);
 }
 
 const claveBienestarBeneficiario = 'nutricom.bienestar-beneficiario';
@@ -755,57 +831,112 @@ function guardarBienestarBeneficiario(datos) {
 }
 
 export async function obtenerPreferenciasBeneficiario() {
-    return cargarBienestarBeneficiario().preferencias.map(preferencia => ({ ...preferencia }));
+    const [catalogos, respuesta] = await Promise.all([
+        obtenerCatalogosBeneficiario(),
+        api.get('/api/beneficiarios/mia/preferencias'),
+    ]);
+    const lista = obtenerLista(respuesta, ['preferencias', 'preferences']) ?? [];
+    return lista.map(preferencia => {
+        const idTipoPreferencia = Number(preferencia.idTipoPreferencia ?? preferencia.id_tipo_preferencia ?? preferencia.id);
+        const tipo = catalogos.tiposPreferencia.find(item => Number(item.id) === idTipoPreferencia);
+        const observaciones = preferencia.observaciones ?? '';
+        return {
+            ...preferencia,
+            id: preferencia.id ?? idTipoPreferencia,
+            idTipoPreferencia,
+            nombre: tipo?.nombre ?? preferencia.nombre ?? preferencia.descripcion ?? 'Preferencia',
+            descripcion: preferencia.descripcion ?? tipo?.descripcion ?? '',
+            observaciones,
+            aplica_a: observaciones,
+        };
+    });
 }
 
 export async function agregarPreferenciaBeneficiario(datos) {
-    const nombre = String(datos?.nombre ?? '').trim();
-    const descripcion = String(datos?.descripcion ?? '').trim();
-    const aplica_a = String(datos?.aplica_a ?? '').trim();
-    if (!nombre || !descripcion || !aplica_a) {
-        throw new Error('Completa el nombre, la descripción y a quién aplica la preferencia.');
+    const idTipoPreferencia = Number(datos?.idTipoPreferencia);
+    const catalogos = await obtenerCatalogosBeneficiario();
+    const tipo = catalogos.tiposPreferencia.find(item => Number(item.id) === idTipoPreferencia);
+    if (!tipo) throw new Error('Selecciona una preferencia del catálogo.');
+    const actuales = await obtenerPreferenciasBeneficiario();
+    if (actuales.some(item => Number(item.idTipoPreferencia) === idTipoPreferencia)) {
+        throw new Error('Esta preferencia ya está registrada.');
     }
-
-    const estado = cargarBienestarBeneficiario();
-    const id = estado.preferencias.reduce((maximo, item) => Math.max(maximo, Number(item.id) || 0), 0) + 1;
-    const preferencia = { id, nombre, descripcion, aplica_a };
-    const actualizado = { ...estado, preferencias: [preferencia, ...estado.preferencias] };
-    guardarBienestarBeneficiario(actualizado);
-    return { ...preferencia };
+    const nueva = {
+        idTipoPreferencia,
+        descripcion: String(datos?.descripcion ?? tipo.descripcion ?? '').trim(),
+        observaciones: String(datos?.observaciones ?? '').trim(),
+    };
+    await api.put('/api/beneficiarios/mia/preferencias', {
+        preferencias: [...actuales.map(({ idTipoPreferencia: idTipo, descripcion: detalle, observaciones }) => ({
+            idTipoPreferencia: idTipo,
+            descripcion: detalle,
+            observaciones,
+        })), nueva],
+    });
+    return {
+        ...nueva,
+        id: idTipoPreferencia,
+        nombre: tipo.nombre,
+        aplica_a: nueva.observaciones,
+    };
 }
 
 export async function eliminarPreferenciaBeneficiario(id) {
-    const estado = cargarBienestarBeneficiario();
-    const preferencias = estado.preferencias.filter(preferencia => Number(preferencia.id) !== Number(id));
-    if (preferencias.length === estado.preferencias.length) {
-        throw new Error(`No se encontró la preferencia con ID ${id}.`);
-    }
-    guardarBienestarBeneficiario({ ...estado, preferencias });
+    const actuales = await obtenerPreferenciasBeneficiario();
+    const preferencias = actuales.filter(preferencia => Number(preferencia.id) !== Number(id));
+    if (preferencias.length === actuales.length) throw new Error(`No se encontró la preferencia con ID ${id}.`);
+    await api.put('/api/beneficiarios/mia/preferencias', {
+        preferencias: preferencias.map(({ idTipoPreferencia, descripcion, observaciones }) => ({
+            idTipoPreferencia,
+            descripcion,
+            observaciones,
+        })),
+    });
+}
+
+export async function obtenerCatalogosBeneficiario() {
+    const respuesta = await api.get('/api/beneficiarios/catalogos');
+    const datos = respuesta?.data ?? respuesta;
+    const tiposPreferencia = obtenerLista(datos, ['tiposPreferencia', 'tipos_preferencia']) ?? [];
+    const alergias = obtenerLista(datos, ['alergias']) ?? [];
+    return {
+        tiposPreferencia: tiposPreferencia.map(tipo => ({
+            ...tipo,
+            id: tipo.idTipoPreferencia ?? tipo.id_tipo_preferencia ?? tipo.id,
+            nombre: tipo.nombreTipoPreferencia ?? tipo.nombre_tipo_preferencia ?? tipo.nombre ?? tipo.descripcion ?? '',
+            descripcion: tipo.descripcion ?? '',
+        })),
+        alergias: alergias.map(alergia => ({
+            ...alergia,
+            id: alergia.idAlergia ?? alergia.id_alergia ?? alergia.id,
+            nombre: alergia.nombreAlergia ?? alergia.nombre_alergia ?? alergia.nombre ?? alergia.descripcion ?? '',
+        })),
+    };
 }
 
 export async function obtenerAlergiasBeneficiario() {
-    const estado = cargarBienestarBeneficiario();
-    const declaradas = new Set(estado.alergias);
-    return alergiasDisponibles.map(alergia => ({
-        ...alergia,
-        declarada: declaradas.has(alergia.id),
-    }));
+    const [catalogos, respuesta] = await Promise.all([
+        obtenerCatalogosBeneficiario(),
+        api.get('/api/beneficiarios/mia/alergias'),
+    ]);
+    const lista = obtenerLista(respuesta, ['alergias', 'allergies']) ?? [];
+    const declaradas = new Set(lista.map(alergia => Number(
+        typeof alergia === 'object' ? alergia.idAlergia ?? alergia.id_alergia ?? alergia.id : alergia,
+    )));
+    return catalogos.alergias.map(alergia => ({ ...alergia, declarada: declaradas.has(Number(alergia.id)) }));
 }
 
 export async function actualizarAlergiaBeneficiario(id, declarada) {
-    const alergia = alergiasDisponibles.find(item => item.id === Number(id));
-    if (!alergia) {
+    const catalogos = await obtenerCatalogosBeneficiario();
+    if (!catalogos.alergias.some(alergia => Number(alergia.id) === Number(id))) {
         throw new Error(`No se encontró la alergia con ID ${id}.`);
     }
-    if (typeof declarada !== 'boolean') {
-        throw new Error('Indica si la alergia debe declararse o quitarse.');
-    }
-
-    const estado = cargarBienestarBeneficiario();
-    const alergias = declarada
-        ? [...new Set([...estado.alergias, alergia.id])]
-        : estado.alergias.filter(alergiaId => alergiaId !== alergia.id);
-    guardarBienestarBeneficiario({ ...estado, alergias });
+    if (typeof declarada !== 'boolean') throw new Error('Indica si la alergia debe declararse o quitarse.');
+    const actuales = await obtenerAlergiasBeneficiario();
+    const ids = new Set(actuales.filter(alergia => alergia.declarada).map(alergia => Number(alergia.id)));
+    if (declarada) ids.add(Number(id));
+    else ids.delete(Number(id));
+    await api.put('/api/beneficiarios/mia/alergias', { alergias: [...ids] });
 }
 
 export async function registrarCuenta(datos) {
@@ -822,49 +953,55 @@ export async function registrarCuenta(datos) {
     if (!nombre || !apellido || !correo) {
         throw new Error('Completa todos los campos obligatorios.');
     }
-    if (contraseña.length < 8) throw new Error('La contraseña debe tener al menos 8 caracteres.');
+    if (contraseña.length < 6) throw new Error('La contraseña debe tener al menos 6 caracteres.');
     if (!aceptaPrivacidad) throw new Error('Acepta el aviso de privacidad y los términos de uso.');
 
-    const respuesta = await api.post('/api/auth/registro', {
-        name: `${nombre} ${apellido}`.trim(),
+    const nombreCompleto = `${nombre} ${apellido}`.trim();
+    const cuenta = {
+        name: nombreCompleto,
         email: correo,
         password: contraseña,
         role: tipoCuenta,
-    }, null);
+    };
 
-    if (tipoCuenta === 'organizacion') {
+    if (tipoCuenta === 'beneficiario') {
+        const numeroIntegrantes = Number(datos?.integrantes);
+        if (!Number.isInteger(numeroIntegrantes) || numeroIntegrantes < 1) {
+            throw new Error('El número de integrantes debe ser un entero positivo.');
+        }
+        cuenta.beneficiario = {
+            nombre,
+            apellido,
+            numeroIntegrantes,
+            correo,
+        };
+        const telefono = String(datos?.telefono ?? '').trim();
+        const colonia = String(datos?.colonia ?? '').trim();
+        if (telefono) cuenta.beneficiario.telefono = telefono;
+        if (colonia) cuenta.beneficiario.colonia = colonia;
+        if (direccion) cuenta.beneficiario.direccion = direccion;
+    } else if (tipoCuenta === 'comercio') {
+        const nombreComercial = String(datos?.nombreComercial ?? '').trim();
+        if (!nombreComercial) throw new Error('El nombre del comercio es obligatorio.');
+        cuenta.comercio = { nombreComercial };
+        const tipoComercio = String(datos?.tipoComercio ?? '').trim();
+        const colonia = String(datos?.colonia ?? '').trim();
+        if (tipoComercio) cuenta.comercio.tipoComercio = tipoComercio;
+        if (direccion) cuenta.comercio.direccion = direccion;
+        if (colonia) cuenta.comercio.colonia = colonia;
+    } else {
         const nombreOrganizacion = String(datos?.nombreOrganizacion ?? '').trim();
         const tipoOrganizacion = String(datos?.tipoOrganizacion ?? '').trim();
-        if (!nombreOrganizacion || !tipoOrganizacion || !direccion) {
-            throw new Error('La cuenta se creó, pero faltan datos para registrar el perfil de organización.');
-        }
-
-        let token = respuesta?.token ?? respuesta?.data?.token;
-        if (!token) {
-            const sesion = await api.post(
-                '/api/auth/login',
-                { email: correo, password: contraseña },
-                null,
-            );
-            token = sesion?.token;
-        }
-        if (typeof token !== 'string' || !token) {
-            throw new Error('La cuenta se creó, pero el servidor no devolvió un token para registrar la organización.');
-        }
-
-        try {
-            await crearOrganizacion({
-                nombreOrganizacion,
-                tipoOrganizacion,
-                responsable: `${nombre} ${apellido}`.trim(),
-                direccion,
-            }, token);
-        } catch (error) {
-            const detalle = error instanceof Error ? ` ${error.message}` : '';
-            throw new Error(`La cuenta se creó, pero no se pudo guardar el perfil de organización.${detalle}`);
-        }
+        if (!nombreOrganizacion) throw new Error('El nombre de la organización es obligatorio.');
+        cuenta.organizacion = {
+            nombreOrganizacion,
+            responsable: nombreCompleto,
+        };
+        if (tipoOrganizacion) cuenta.organizacion.tipoOrganizacion = tipoOrganizacion;
+        if (direccion) cuenta.organizacion.direccion = direccion;
     }
 
+    const respuesta = await api.post('/api/auth/registro', cuenta, null);
     return respuesta?.user ?? respuesta?.data?.user ?? respuesta;
 }
 
@@ -1068,7 +1205,140 @@ function validarFechaProgramacion(fecha) {
     return valor;
 }
 
+function normalizarSolicitudApi(solicitud) {
+    const beneficiario = solicitud.beneficiario ?? solicitud.beneficiary ?? null;
+    const alimentosSolicitud = solicitud.alimentos ?? solicitud.items ?? solicitud.detalles ?? [];
+    return {
+        ...solicitud,
+        id_solicitud: solicitud.idSolicitud ?? solicitud.id_solicitud ?? solicitud.id,
+        fecha_solicitud: solicitud.fechaSolicitud ?? solicitud.fecha_solicitud ?? solicitud.createdAt ?? '',
+        numero_integrantes: solicitud.numeroIntegrantes ?? solicitud.numero_integrantes ?? 0,
+        motivo: solicitud.motivo ?? '',
+        prioridad: solicitud.prioridad ?? '',
+        estado: solicitud.estado ?? '',
+        nombre_beneficiario: solicitud.nombreBeneficiario ?? solicitud.nombre_beneficiario
+            ?? beneficiario?.nombreCompleto
+            ?? [beneficiario?.nombre, beneficiario?.apellido, beneficiario?.apellidoMaterno].filter(Boolean).join(' '),
+        beneficiario: beneficiario ? normalizarBeneficiario(beneficiario) : null,
+        alimentos: alimentosSolicitud.map(alimento => ({
+            ...alimento,
+            id_alimento: alimento.idAlimento ?? alimento.id_alimento ?? alimento.id,
+            nombre_alimento: alimento.nombreAlimento ?? alimento.nombre_alimento ?? alimento.nombre ?? '',
+            cantidad: alimento.cantidad ?? 0,
+            unidad_medida: alimento.unidadMedida ?? alimento.unidad_medida ?? '',
+        })),
+        entrega: solicitud.entrega ?? solicitud.delivery ?? null,
+    };
+}
+
+function normalizarEntregaApi(entrega) {
+    const solicitud = entrega.solicitud ?? entrega.request ?? null;
+    const beneficiario = entrega.beneficiario ?? solicitud?.beneficiario ?? null;
+    return {
+        ...entrega,
+        id_entrega: entrega.idEntrega ?? entrega.id_entrega ?? entrega.id,
+        id_solicitud: entrega.idSolicitud ?? entrega.id_solicitud ?? solicitud?.idSolicitud ?? solicitud?.id,
+        fecha_entrega: entrega.fechaEntrega ?? entrega.fecha_entrega ?? null,
+        responsable: entrega.responsable ?? '',
+        estado: String(entrega.estado ?? '').toLocaleLowerCase('es-MX')
+            .replace(/^\p{L}/u, letra => letra.toLocaleUpperCase('es-MX')),
+        observaciones: entrega.observaciones ?? '',
+        solicitud: solicitud ? normalizarSolicitudApi(solicitud) : null,
+        beneficiario: beneficiario ? normalizarBeneficiario(beneficiario) : null,
+        nombre_beneficiario: entrega.nombreBeneficiario ?? entrega.nombre_beneficiario
+            ?? [beneficiario?.nombre, beneficiario?.apellido].filter(Boolean).join(' '),
+        nombre_organizacion: entrega.nombreOrganizacion ?? entrega.nombre_organizacion ?? '',
+    };
+}
+
 export async function obtenerSolicitudesApoyo() {
+    const respuesta = await api.get('/api/requests/mine');
+    const lista = obtenerLista(respuesta, ['requests', 'solicitudes', 'items']);
+    if (!lista) throw new Error('El servidor devolvió una lista de solicitudes inválida.');
+    return lista.map(normalizarSolicitudApi);
+}
+
+export async function obtenerSolicitudesRecibidas() {
+    const [pendientesRespuesta, atendidasRespuesta] = await Promise.all([
+        api.get('/api/requests'),
+        api.get('/api/requests/served'),
+    ]);
+    const pendientes = obtenerLista(pendientesRespuesta, ['requests', 'solicitudes', 'items']);
+    const atendidas = obtenerLista(atendidasRespuesta, ['requests', 'solicitudes', 'items']);
+    if (!pendientes || !atendidas) throw new Error('El servidor devolvió una lista de solicitudes inválida.');
+    return [
+        ...pendientes.map(solicitud => normalizarSolicitudApi({ ...solicitud, estado: solicitud.estado ?? 'pendiente' })),
+        ...atendidas.map(solicitud => normalizarSolicitudApi({ ...solicitud, estado: solicitud.estado ?? 'atendida' })),
+    ];
+}
+
+export async function atenderSiguienteSolicitud() {
+    const respuesta = await api.post('/api/requests/serve', undefined);
+    const entrega = respuesta?.delivery ?? respuesta?.entrega ?? respuesta?.data ?? respuesta;
+    return normalizarEntregaApi(entrega);
+}
+
+export async function obtenerEntregas() {
+    const respuesta = await api.get('/api/deliveries/mine');
+    const lista = obtenerLista(respuesta, ['deliveries', 'entregas', 'items']);
+    if (!lista) throw new Error('El servidor devolvió una lista de entregas inválida.');
+    return lista.map(normalizarEntregaApi);
+}
+
+export async function programarEntrega(id_entrega, datos) {
+    const fechaEntrega = validarFechaProgramacion(datos?.fecha_entrega);
+    const responsable = String(datos?.responsable ?? '').trim();
+    if (!responsable) throw new Error('Indica quién será responsable de la entrega.');
+    const respuesta = await api.put(`/api/deliveries/${encodeURIComponent(id_entrega)}`, {
+        fechaEntrega,
+        responsable,
+        observaciones: String(datos?.observaciones ?? '').trim(),
+    });
+    const entrega = respuesta?.delivery ?? respuesta?.entrega ?? respuesta?.data ?? respuesta;
+    return normalizarEntregaApi(entrega);
+}
+
+export async function marcarEntregaEntregada(id_entrega) {
+    const respuesta = await api.post(`/api/deliveries/${encodeURIComponent(id_entrega)}/complete`, undefined);
+    const entrega = respuesta?.delivery ?? respuesta?.entrega ?? respuesta?.data ?? respuesta;
+    return normalizarEntregaApi(entrega);
+}
+
+export async function crearSolicitudApoyo(solicitud) {
+    if (!solicitud || typeof solicitud !== 'object') throw new Error('Los datos de la solicitud no son válidos.');
+    const motivo = String(solicitud.motivo ?? '').trim();
+    const integrantes = Number(solicitud.numeroIntegrantes ?? solicitud.numero_integrantes ?? solicitud.integrantes);
+    const alimentosSolicitud = Array.isArray(solicitud.alimentos) ? solicitud.alimentos : [];
+    if (!motivo) throw new Error('El motivo de la solicitud es obligatorio.');
+    if (!Number.isInteger(integrantes) || integrantes < 1) throw new Error('El número de integrantes debe ser un entero positivo.');
+    if (alimentosSolicitud.length === 0) throw new Error('Agrega al menos un alimento a la solicitud.');
+    const ids = new Set();
+    const alimentosApi = alimentosSolicitud.map(alimento => {
+        const idAlimento = Number(alimento.idAlimento ?? alimento.id_alimento ?? alimento.id);
+        const cantidad = Number(alimento.cantidad);
+        if (!Number.isInteger(idAlimento) || idAlimento <= 0 || !Number.isFinite(cantidad) || cantidad <= 0) {
+            throw new Error('Cada alimento debe tener un ID válido y una cantidad mayor que cero.');
+        }
+        if (ids.has(idAlimento)) throw new Error('No repitas el mismo alimento en la solicitud.');
+        ids.add(idAlimento);
+        return { idAlimento, cantidad };
+    });
+    const prioridad = String(solicitud.prioridad ?? '').trim().toLocaleLowerCase('es-MX');
+    const payload = {
+        motivo,
+        numeroIntegrantes: integrantes,
+        alimentos: alimentosApi,
+    };
+    if (prioridad) payload.prioridad = prioridad;
+    if (solicitud.fechaSolicitud ?? solicitud.fecha_solicitud) {
+        payload.fechaSolicitud = solicitud.fechaSolicitud ?? solicitud.fecha_solicitud;
+    }
+    const respuesta = await api.post('/api/requests', payload);
+    const creada = respuesta?.request ?? respuesta?.solicitud ?? respuesta?.data ?? respuesta;
+    return normalizarSolicitudApi(creada);
+}
+
+async function obtenerSolicitudesApoyoLocal() {
     const entregas = obtenerEntregasGuardadas();
     const solicitudes = obtenerSolicitudesGuardadas();
     return solicitudes.map(solicitud => {
@@ -1084,7 +1354,7 @@ export async function obtenerSolicitudesApoyo() {
     });
 }
 
-export async function obtenerSolicitudesRecibidas() {
+async function obtenerSolicitudesRecibidasLocal() {
     const entregas = obtenerEntregasGuardadas();
     return obtenerSolicitudesGuardadas()
         .map(solicitud => {
@@ -1104,7 +1374,7 @@ export async function obtenerSolicitudesRecibidas() {
         .sort((a, b) => String(b.fecha_solicitud).localeCompare(String(a.fecha_solicitud)));
 }
 
-export async function aceptarSolicitud(id_solicitud, id_organizacion) {
+async function aceptarSolicitudLocal(id_solicitud, id_organizacion) {
     const idSolicitud = Number(id_solicitud);
     const idOrganizacion = Number(id_organizacion);
     const organizaciones = await obtenerOrganizaciones();
@@ -1149,7 +1419,7 @@ export async function aceptarSolicitud(id_solicitud, id_organizacion) {
     return resolverEntrega(nuevaEntrega, solicitudesActualizadas);
 }
 
-export async function rechazarSolicitud(id_solicitud) {
+async function rechazarSolicitudLocal(id_solicitud) {
     const idSolicitud = Number(id_solicitud);
     const solicitudes = obtenerSolicitudesGuardadas();
     const solicitud = solicitudes.find(item => Number(item.id_solicitud ?? item.id) === idSolicitud);
@@ -1166,7 +1436,7 @@ export async function rechazarSolicitud(id_solicitud) {
     return copiarSolicitud(actualizadas.find(item => Number(item.id_solicitud ?? item.id) === idSolicitud));
 }
 
-export async function obtenerEntregas(id_organizacion) {
+async function obtenerEntregasLocal(id_organizacion) {
     const idOrganizacion = Number(id_organizacion);
     return obtenerEntregasGuardadas()
         .filter(entrega => Number(entrega.id_organizacion) === idOrganizacion)
@@ -1178,7 +1448,7 @@ export async function obtenerEntregas(id_organizacion) {
         });
 }
 
-export async function programarEntrega(id_entrega, id_organizacion, datos) {
+async function programarEntregaLocal(id_entrega, id_organizacion, datos) {
     const idEntrega = Number(id_entrega);
     const idOrganizacion = Number(id_organizacion);
     const entregas = obtenerEntregasGuardadas();
@@ -1203,7 +1473,7 @@ export async function programarEntrega(id_entrega, id_organizacion, datos) {
     return resolverEntrega(actualizada);
 }
 
-export async function marcarEntregaEntregada(id_entrega, id_organizacion) {
+async function marcarEntregaEntregadaLocal(id_entrega, id_organizacion) {
     const idEntrega = Number(id_entrega);
     const idOrganizacion = Number(id_organizacion);
     const entregas = obtenerEntregasGuardadas();
@@ -1360,7 +1630,7 @@ export async function eliminarUsuarioDirectorio(id) {
     await api.delete(`/api/usuarios/${encodeURIComponent(id)}`);
 }
 
-export async function crearSolicitudApoyo(solicitud) {
+async function crearSolicitudApoyoLocal(solicitud) {
     if (!solicitud || typeof solicitud !== 'object') {
         throw new Error('Los datos de la solicitud no son válidos.');
     }

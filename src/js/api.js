@@ -1,6 +1,9 @@
 import { obtenerToken, cerrarSesion } from './sesion.js'
 
-const API_URL = import.meta.env.VITE_API_URL || 'https://nutricom-backend.onrender.com'
+const API_URL = (import.meta.env.VITE_API_URL || '')
+    .trim()
+    .replace(/\/+$/, '')
+    .replace(/\/api$/i, '')
 
 export class ApiError extends Error {
     constructor(message, status) {
@@ -11,6 +14,8 @@ export class ApiError extends Error {
 }
 
 async function request(method, ruta, datos, token = obtenerToken()) {
+    if (!API_URL) throw new Error('Configura VITE_API_URL para conectar con el backend.');
+
     const headers = {}
 
     if (datos !== undefined) headers['Content-Type'] = 'application/json'

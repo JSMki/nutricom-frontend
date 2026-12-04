@@ -1,13 +1,6 @@
 import './main.js';
-import {
-    crearDonacion,
-    crearAlimento,
-    obtenerAlimentos,
-    obtenerCategorias,
-    obtenerComercios,
-    obtenerDonaciones,
-    obtenerOrganizaciones,
-} from './datos.js';
+import { usuarioAutenticado } from './main.js';
+import { crearDonacion, obtenerAlimentos, obtenerDonaciones } from './datos.js';
 
 const formatoNumero = new Intl.NumberFormat('es-MX', { maximumFractionDigits: 2 });
 const tabla = document.getElementById('donacion-tabla');
@@ -15,28 +8,18 @@ const mensajeVacio = document.getElementById('donacion-vacia');
 const busqueda = document.getElementById('donacion-buscar');
 const filtroEstado = document.getElementById('donacion-filtro-estado');
 const dialogo = document.getElementById('donacion-dialog');
-const dialogoAlimento = document.getElementById('donacion-food-dialog');
 const formulario = document.getElementById('donacion-form');
-const formularioAlimento = document.getElementById('donacion-food-form');
 const detalle = document.getElementById('donacion-detail');
 const lineas = document.getElementById('donacion-lineas');
 const errorFormulario = document.getElementById('donacion-error');
 const botonGuardar = document.getElementById('donacion-guardar');
 const botonAgregarAlimento = document.getElementById('donacion-agregar-alimento');
-const botonCrearAlimento = document.getElementById('donacion-crear-alimento');
-const botonGuardarAlimento = document.getElementById('donacion-food-save');
-const errorAlimento = document.getElementById('donacion-food-error');
 const sidebarToggle = document.getElementById('toggle-sidebar-btn');
 let contadorLineasDetalle = 0;
 
-const [comercios, organizaciones, categorias, catalogoAlimentos] = await Promise.all([
-    obtenerComercios(),
-    obtenerOrganizaciones(),
-    obtenerCategorias(),
-    obtenerAlimentos(),
-]);
-let alimentos = catalogoAlimentos;
+let alimentos = await obtenerAlimentos();
 let donaciones = await obtenerDonaciones();
+document.getElementById('donacion-abrir').hidden = usuarioAutenticado.role !== 'comercio';
 
 sidebarToggle?.addEventListener('click', () => {
     const collapsed = document.body.classList.toggle('home-layout--sidebar-collapsed');
@@ -134,35 +117,6 @@ function renderizarResumen() {
     );
 }
 
-function poblarSelectores() {
-    const selectorComercio = document.getElementById('donacion-comercio');
-    const selectorOrganizacion = document.getElementById('donacion-organizacion');
-    const opcionesComercios = comercios.map(comercio => {
-        const opcion = document.createElement('option');
-        opcion.value = String(comercio.id_comercio);
-        opcion.textContent = comercio.nombre_comercial;
-        return opcion;
-    });
-    const opcionesOrganizaciones = organizaciones.map(organizacion => {
-        const opcion = document.createElement('option');
-        opcion.value = String(organizacion.id_organizacion);
-        opcion.textContent = organizacion.nombre_organizacion;
-        return opcion;
-    });
-    selectorComercio.append(...opcionesComercios);
-    selectorOrganizacion.append(...opcionesOrganizaciones);
-
-    const selectorCategoria = document.getElementById('donacion-food-category');
-    categorias
-        .filter(categoria => categoria.estado === 'activa')
-        .forEach(categoria => {
-            const opcion = document.createElement('option');
-            opcion.value = String(categoria.id_categoria);
-            opcion.textContent = categoria.nombre_categoria;
-            selectorCategoria.append(opcion);
-        });
-}
-
 function crearLineaDetalle() {
     const linea = document.createElement('div');
     linea.className = 'donacion-form__line';
@@ -178,7 +132,7 @@ function crearLineaDetalle() {
     opcionInicial.textContent = 'Selecciona un alimento';
     selectorAlimento.append(opcionInicial);
     alimentos
-        .filter(alimento => alimento.estado !== 'agotado')
+        .filter(alimento => alimento.estado === 'activo')
         .forEach(alimento => {
         const opcion = document.createElement('option');
         opcion.value = String(alimento.id_alimento);
@@ -281,7 +235,7 @@ function actualizarOpcionesAlimentos() {
         const opcionInicial = selector.options[0].cloneNode(true);
         selector.replaceChildren(opcionInicial);
         alimentos
-            .filter(alimento => alimento.estado !== 'agotado')
+            .filter(alimento => alimento.estado === 'activo')
             .forEach(alimento => {
                 const opcion = document.createElement('option');
                 opcion.value = String(alimento.id_alimento);
@@ -296,62 +250,18 @@ function abrirFormulario() {
     formulario.reset();
     lineas.replaceChildren();
     crearLineaDetalle();
-    document.getElementById('donacion-fecha').value = obtenerFechaLocal();
     errorFormulario.hidden = true;
     errorFormulario.textContent = '';
     detalle.hidden = true;
     formulario.hidden = false;
     document.getElementById('donacion-dialog-eyebrow').textContent = 'NUEVO REGISTRO';
     document.getElementById('donacion-dialog-titulo').textContent = 'Registrar donación';
-    botonGuardar.disabled = !alimentos.some(alimento => alimento.estado !== 'agotado');
+    botonGuardar.disabled = !alimentos.some(alimento => alimento.estado === 'activo');
     if (botonGuardar.disabled) {
         errorFormulario.textContent = 'No hay alimentos disponibles en el catálogo para registrar una donación.';
         errorFormulario.hidden = false;
     }
     dialogo.showModal();
-}
-
-function abrirFormularioAlimento() {
-    formularioAlimento.reset();
-    errorAlimento.hidden = true;
-    errorAlimento.textContent = '';
-    dialogoAlimento.showModal();
-}
-
-async function guardarAlimentoParaDonacion(evento) {
-    evento.preventDefault();
-    errorAlimento.hidden = true;
-    errorAlimento.textContent = '';
-    if (!formularioAlimento.reportValidity()) return;
-
-    botonGuardarAlimento.disabled = true;
-    try {
-        const nuevoAlimento = await crearAlimento({
-            ...Object.fromEntries(new FormData(formularioAlimento).entries()),
-            estado: 'disponible',
-        });
-        alimentos = [...alimentos, nuevoAlimento];
-        actualizarOpcionesAlimentos();
-        let lineaDestino = lineas.lastElementChild;
-        if (!lineaDestino || lineaDestino.querySelector('[name="id_alimento"]').value) {
-            crearLineaDetalle();
-            lineaDestino = lineas.lastElementChild;
-        }
-        lineaDestino.querySelector('[name="id_alimento"]').value = String(nuevoAlimento.id_alimento);
-        lineaDestino.querySelector('[name="cantidad"]').focus();
-        botonGuardar.disabled = false;
-        errorFormulario.hidden = true;
-        errorFormulario.textContent = '';
-        formularioAlimento.reset();
-        dialogoAlimento.close();
-    } catch (error) {
-        errorAlimento.textContent = error instanceof Error
-            ? error.message
-            : 'No se pudo agregar el alimento al catálogo.';
-        errorAlimento.hidden = false;
-    } finally {
-        botonGuardarAlimento.disabled = false;
-    }
 }
 
 function crearCampoDetalle(etiqueta, valor) {
@@ -422,9 +332,6 @@ async function guardarFormulario(evento) {
     botonGuardar.disabled = true;
     try {
         await crearDonacion({
-            id_comercio: formulario.elements.namedItem('id_comercio').value,
-            id_organizacion: formulario.elements.namedItem('id_organizacion').value,
-            fecha_donacion: formulario.elements.namedItem('fecha_donacion').value,
             observaciones: formulario.elements.namedItem('observaciones').value,
             detalles: obtenerDetallesFormulario(),
         });
@@ -444,23 +351,15 @@ async function guardarFormulario(evento) {
 
 document.getElementById('donacion-abrir').addEventListener('click', abrirFormulario);
 botonAgregarAlimento.addEventListener('click', crearLineaDetalle);
-botonCrearAlimento.addEventListener('click', abrirFormularioAlimento);
 document.getElementById('donacion-dialog-cerrar').addEventListener('click', () => dialogo.close());
 document.getElementById('donacion-cancelar').addEventListener('click', () => dialogo.close());
 document.getElementById('donacion-detail-cerrar').addEventListener('click', () => dialogo.close());
 document.getElementById('donacion-form').addEventListener('submit', guardarFormulario);
-formularioAlimento.addEventListener('submit', guardarAlimentoParaDonacion);
-document.getElementById('donacion-food-close').addEventListener('click', () => dialogoAlimento.close());
-document.getElementById('donacion-food-cancel').addEventListener('click', () => dialogoAlimento.close());
 document.getElementById('donacion-buscar').addEventListener('input', renderizarTabla);
 document.getElementById('donacion-filtro-estado').addEventListener('change', renderizarTabla);
 dialogo.addEventListener('click', evento => {
     if (evento.target === dialogo) dialogo.close();
 });
-dialogoAlimento.addEventListener('click', evento => {
-    if (evento.target === dialogoAlimento) dialogoAlimento.close();
-});
 
-poblarSelectores();
 renderizarResumen();
 renderizarTabla();

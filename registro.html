@@ -65,11 +65,11 @@
                         <label for="apellido">Apellido</label>
                         <input id="apellido" name="apellido" type="text" autocomplete="family-name" placeholder="López García" required>
                     </div>
-                    <div class="signup-field">
+                    <div class="signup-field signup-field--conditional" id="campo-telefono">
                         <label for="telefono">Teléfono</label>
-                        <input id="telefono" name="telefono" type="tel" autocomplete="tel" placeholder="55 1234 5678" required>
+                        <input id="telefono" name="telefono" type="tel" autocomplete="tel" placeholder="55 1234 5678">
                     </div>
-                    <div class="signup-field" id="campo-integrantes">
+                    <div class="signup-field signup-field--conditional" id="campo-integrantes">
                         <label for="integrantes">Número de integrantes</label>
                         <input id="integrantes" name="integrantes" type="number" min="1" max="30" value="1" required>
                     </div>
@@ -89,13 +89,13 @@
                         <label for="tipo-organizacion">Tipo de organización</label>
                         <input id="tipo-organizacion" name="tipoOrganizacion" type="text" placeholder="Banco de alimentos, comedor...">
                     </div>
-                    <div class="signup-field">
+                    <div class="signup-field signup-field--conditional" id="campo-colonia">
                         <label for="colonia">Colonia</label>
-                        <input id="colonia" name="colonia" type="text" autocomplete="address-level3" placeholder="San Miguel" required>
+                        <input id="colonia" name="colonia" type="text" autocomplete="address-level3" placeholder="San Miguel">
                     </div>
-                    <div class="signup-field">
+                    <div class="signup-field signup-field--conditional" id="campo-direccion">
                         <label for="direccion">Dirección</label>
-                        <input id="direccion" name="direccion" type="text" autocomplete="address-line1" placeholder="Calle y número" required>
+                        <input id="direccion" name="direccion" type="text" autocomplete="address-line1" placeholder="Calle y número">
                     </div>
                 </div>
 
@@ -103,16 +103,12 @@
                     <legend>Datos de acceso</legend>
                     <div class="signup-form__grid">
                         <div class="signup-field">
-                            <label for="username">Nombre de usuario</label>
-                            <input id="username" name="username" type="text" autocomplete="username" placeholder="usuario" required>
-                        </div>
-                        <div class="signup-field">
                             <label for="correo">Correo electrónico</label>
                             <input id="correo" name="correo" type="email" autocomplete="email" placeholder="nombre@correo.com" required>
                         </div>
                         <div class="signup-field signup-field--full">
                             <label for="contraseña">Contraseña</label>
-                            <input id="contraseña" name="contraseña" type="password" autocomplete="new-password" minlength="8" placeholder="Mínimo 8 caracteres" required>
+                            <input id="contraseña" name="contraseña" type="password" autocomplete="new-password" minlength="6" placeholder="Mínimo 6 caracteres" required>
                         </div>
                     </div>
                 </fieldset>

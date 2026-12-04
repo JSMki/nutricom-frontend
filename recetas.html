@@ -17,7 +17,7 @@
             <div>
                 <p class="recetas-page__eyebrow">COCINA DE APROVECHAMIENTO</p>
                 <h1 class="recetas-page__title">Recetas económicas</h1>
-                <p class="recetas-page__description">Ideas nutritivas creadas a partir de los alimentos disponibles.</p>
+                <p class="recetas-page__description">Consulta recetas y sus ingredientes registrados.</p>
             </div>
         </header>
 
@@ -26,7 +26,6 @@
                 <button class="recetas-page__filter is-active" type="button" data-filter="todas" aria-pressed="true">Todas</button>
                 <button class="recetas-page__filter" type="button" data-filter="menor-80" aria-pressed="false">Menos de $80</button>
                 <button class="recetas-page__filter" type="button" data-filter="rapidas" aria-pressed="false">Listas en 30 min</button>
-                <button class="recetas-page__filter" type="button" data-filter="disponibles" aria-pressed="false">Ingredientes disponibles</button>
             </div>
             <p class="recetas-page__count" id="recipes-count" aria-live="polite">Cargando recetas...</p>
         </section>
@@ -50,8 +49,8 @@
                 <h3 id="recipe-ingredients-title">Ingredientes</h3>
                 <ul class="receta-detail__ingredients" id="recipe-detail-ingredients"></ul>
             </section>
-            <section class="receta-detail__section" aria-labelledby="recipe-preparation-title">
-                <h3 id="recipe-preparation-title">Preparación</h3>
+            <section class="receta-detail__section" id="recipe-proposal-section" aria-labelledby="recipe-preparation-title" hidden>
+                <h3 id="recipe-preparation-title">Propuesta</h3>
                 <ol class="receta-detail__steps" id="recipe-detail-preparation"></ol>
             </section>
         </article>

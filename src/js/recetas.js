@@ -30,29 +30,22 @@ function crearElemento(etiqueta, clase, texto) {
     return elemento;
 }
 
-function disponibles(receta) {
-    return receta.ingredientes.filter(ingrediente => ingrediente.disponible).length;
-}
-
 function crearTarjeta(receta) {
     const tarjeta = document.createElement('article');
     tarjeta.className = 'recetas-page__card';
 
     const imagenContenedor = document.createElement('div');
     imagenContenedor.className = 'recetas-page__image-wrap';
-    const imagen = document.createElement('img');
-    imagen.className = 'recetas-page__image';
-    imagen.src = receta.imagen;
-    imagen.alt = receta.textoAlternativo;
-    imagen.loading = 'lazy';
-    const disponibilidad = crearElemento(
-        'span',
-        'recetas-page__availability',
-        disponibles(receta) === receta.ingredientes.length
-            ? 'Todos disponibles'
-            : `${disponibles(receta)} de ${receta.ingredientes.length} disponibles`,
-    );
-    imagenContenedor.append(imagen, disponibilidad);
+    if (receta.imagen) {
+        const imagen = document.createElement('img');
+        imagen.className = 'recetas-page__image';
+        imagen.src = receta.imagen;
+        imagen.alt = receta.textoAlternativo;
+        imagen.loading = 'lazy';
+        imagenContenedor.appendChild(imagen);
+    } else {
+        imagenContenedor.hidden = true;
+    }
 
     const contenido = document.createElement('div');
     contenido.className = 'recetas-page__content';
@@ -94,8 +87,6 @@ function recetasFiltradas() {
             return recetas.filter(receta => receta.costoEstimado < 80);
         case 'rapidas':
             return recetas.filter(receta => receta.tiempoMinutos <= 30);
-        case 'disponibles':
-            return recetas.filter(receta => disponibles(receta) === receta.ingredientes.length);
         default:
             return recetas;
     }
@@ -121,18 +112,18 @@ function abrirDetalle(receta) {
         const elemento = document.createElement('li');
         elemento.append(
             crearElemento('span', '', `${ingrediente.nombre} · ${ingrediente.cantidad}`),
-            crearElemento(
-                'span',
-                `receta-detail__ingredient-status${ingrediente.disponible ? '' : ' receta-detail__ingredient-status--missing'}`,
-                ingrediente.disponible ? 'Disponible' : 'No disponible',
-            ),
         );
         return elemento;
     });
     ingredientesDetalle.replaceChildren(...ingredientes);
-    preparacionDetalle.replaceChildren(
-        ...receta.preparacion.map(paso => crearElemento('li', '', paso)),
-    );
+    const propuestaSection = document.getElementById('recipe-proposal-section');
+    preparacionDetalle.replaceChildren();
+    if (receta.propuesta) {
+        preparacionDetalle.appendChild(crearElemento('li', '', receta.propuesta));
+        propuestaSection.hidden = false;
+    } else {
+        propuestaSection.hidden = true;
+    }
     dialogoDetalle.showModal();
 }
 

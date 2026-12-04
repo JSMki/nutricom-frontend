@@ -335,7 +335,8 @@
   font-weight: 600;
 }
 
-.organization-profile__form input {
+.organization-profile__form input,
+.organization-profile__form select {
   width: 100%;
   min-height: 38px;
   padding: 8px 10px;
@@ -344,6 +345,11 @@
   background: var(--color-surface);
   color: var(--color-text-main);
   font: inherit;
+}
+
+.organization-profile__form input[readonly] {
+  background: #f3f6f3;
+  color: var(--color-text-muted);
 }
 
 .organization-profile__form button {

@@ -3,6 +3,12 @@ import {
     actualizarOrganizacionMia,
     crearOrganizacion,
     obtenerOrganizacionMia,
+    actualizarBeneficiarioMio,
+    crearBeneficiarioMio,
+    obtenerBeneficiarioMio,
+    actualizarComercioMio,
+    crearComercioMio,
+    obtenerComercioMio,
     obtenerResumenDashboard,
 } from './datos.js';
 import { ApiError } from './api.js';
@@ -11,10 +17,10 @@ const resumen = await obtenerResumenDashboard();
 const usuarioActual = usuarioAutenticado;
 const formatoNumero = new Intl.NumberFormat('es-MX');
 
-document.getElementById('kilos-recuperados').textContent = formatoNumero.format(resumen.kilosRecuperados);
-document.getElementById('familias-activas').textContent = formatoNumero.format(resumen.familiasBeneficiadas);
-document.getElementById('donaciones-pendientes').textContent = formatoNumero.format(resumen.donacionesPendientes);
-document.getElementById('productos-por-caducar').textContent = formatoNumero.format(resumen.productosPorCaducar);
+document.getElementById('kilos-recuperados').textContent = resumen.kilosRecuperados == null ? '—' : formatoNumero.format(resumen.kilosRecuperados);
+document.getElementById('familias-activas').textContent = resumen.familiasBeneficiadas == null ? '—' : formatoNumero.format(resumen.familiasBeneficiadas);
+document.getElementById('donaciones-pendientes').textContent = resumen.donacionesPendientes == null ? '—' : formatoNumero.format(resumen.donacionesPendientes);
+document.getElementById('productos-por-caducar').textContent = resumen.productosPorCaducar == null ? '—' : formatoNumero.format(resumen.productosPorCaducar);
 const ahora = new Date();
 const hora = ahora.getHours();
 const saludo = hora < 12 ? 'Buenos días' : hora < 19 ? 'Buenas tardes' : 'Buenas noches';
@@ -29,59 +35,105 @@ document.getElementById('dashboard-greeting').textContent = `${saludo}, ${nombre
 document.getElementById('dashboard-date').textContent = fecha;
 
 const formularioOrganizacion = document.getElementById('organization-profile-form');
+const formularioBeneficiario = document.getElementById('beneficiary-profile-form');
+const formularioComercio = document.getElementById('commerce-profile-form');
 const seccionOrganizacion = document.getElementById('organization-profile');
 const feedbackOrganizacion = document.getElementById('organization-profile-feedback');
 
-if (usuarioActual.role === 'organizacion') {
+function mostrarFeedbackPerfil(mensaje, esError = false) {
+    feedbackOrganizacion.textContent = mensaje;
+    feedbackOrganizacion.hidden = false;
+    feedbackOrganizacion.style.color = esError ? 'var(--color-danger, #b42318)' : '';
+}
+
+function cargarFormularioPerfil(formulario, perfil) {
+    for (const [campo, valor] of Object.entries(perfil)) {
+        const entrada = formulario.elements.namedItem(campo);
+        if (entrada && valor !== null && valor !== undefined) entrada.value = String(valor);
+    }
+}
+
+function obtenerDatosPerfil(formulario) {
+    const datos = Object.fromEntries(new FormData(formulario));
+    if (datos.numeroIntegrantes !== undefined) datos.numeroIntegrantes = Number(datos.numeroIntegrantes);
+    if (datos.idColonia === '') delete datos.idColonia;
+    else if (datos.idColonia !== undefined) datos.idColonia = Number(datos.idColonia);
+    return datos;
+}
+
+async function configurarFormularioPerfil({ formulario, obtener, crear, actualizar, mensajeSinPerfil }) {
     seccionOrganizacion.hidden = false;
+    formulario.hidden = false;
+    const boton = formulario.querySelector('[type="submit"]');
+    boton.disabled = true;
     let perfilExiste = false;
 
     try {
-        const organizacion = await obtenerOrganizacionMia();
-        formularioOrganizacion.elements.namedItem('nombreOrganizacion').value = organizacion.nombre_organizacion ?? '';
-        formularioOrganizacion.elements.namedItem('tipoOrganizacion').value = organizacion.tipo_organizacion ?? '';
-        formularioOrganizacion.elements.namedItem('responsable').value = organizacion.responsable ?? '';
-        formularioOrganizacion.elements.namedItem('direccion').value = organizacion.direccion ?? '';
+        cargarFormularioPerfil(formulario, await obtener());
         perfilExiste = true;
     } catch (error) {
         if (error instanceof ApiError && error.status === 404) {
-            feedbackOrganizacion.textContent = 'Completa estos datos para crear el perfil de tu organización.';
-            feedbackOrganizacion.hidden = false;
+            mostrarFeedbackPerfil(mensajeSinPerfil);
         } else {
-            feedbackOrganizacion.textContent = error instanceof Error
-                ? error.message
-                : 'No se pudo cargar el perfil de la organización.';
-            feedbackOrganizacion.hidden = false;
+            mostrarFeedbackPerfil(error instanceof Error ? error.message : 'No se pudo cargar el perfil.', true);
+            return;
         }
+    } finally {
+        boton.disabled = false;
     }
 
-    formularioOrganizacion.addEventListener('submit', async evento => {
+    formulario.addEventListener('submit', async evento => {
         evento.preventDefault();
-        if (!formularioOrganizacion.reportValidity()) return;
-
-        const boton = formularioOrganizacion.querySelector('[type="submit"]');
+        if (!formulario.reportValidity()) return;
         boton.disabled = true;
+        boton.textContent = 'Guardando...';
         feedbackOrganizacion.hidden = true;
-        const datos = Object.fromEntries(new FormData(formularioOrganizacion));
-
         try {
-            if (perfilExiste) {
-                await actualizarOrganizacionMia(datos);
-            } else {
-                await crearOrganizacion(datos);
+            const datos = obtenerDatosPerfil(formulario);
+            if (perfilExiste) await actualizar(datos);
+            else {
+                await crear(datos);
                 perfilExiste = true;
             }
-            feedbackOrganizacion.textContent = 'El perfil de organización se guardó correctamente.';
-            feedbackOrganizacion.hidden = false;
+            mostrarFeedbackPerfil('El perfil se guardó correctamente.');
         } catch (error) {
-            feedbackOrganizacion.textContent = error instanceof Error
-                ? error.message
-                : 'No se pudo guardar el perfil de la organización.';
-            feedbackOrganizacion.hidden = false;
+            mostrarFeedbackPerfil(error instanceof Error ? error.message : 'No se pudo guardar el perfil.', true);
         } finally {
             boton.disabled = false;
+            boton.textContent = 'Guardar perfil';
         }
     });
+}
+
+if (usuarioActual.role === 'beneficiario') {
+    await configurarFormularioPerfil({
+        formulario: formularioBeneficiario,
+        obtener: obtenerBeneficiarioMio,
+        crear: crearBeneficiarioMio,
+        actualizar: actualizarBeneficiarioMio,
+        mensajeSinPerfil: 'Esta cuenta todavía no tiene un perfil de beneficiario. Completa los datos para crearlo.',
+    });
+} else if (usuarioActual.role === 'comercio') {
+    await configurarFormularioPerfil({
+        formulario: formularioComercio,
+        obtener: obtenerComercioMio,
+        crear: crearComercioMio,
+        actualizar: actualizarComercioMio,
+        mensajeSinPerfil: 'Esta cuenta todavía no tiene un perfil de comercio. Completa los datos para crearlo.',
+    });
+} else if (usuarioActual.role === 'organizacion') {
+    await configurarFormularioPerfil({
+        formulario: formularioOrganizacion,
+        obtener: obtenerOrganizacionMia,
+        crear: crearOrganizacion,
+        actualizar: actualizarOrganizacionMia,
+        mensajeSinPerfil: 'Completa estos datos para crear el perfil de tu organización.',
+    });
+    if (usuarioActual.estadoOrganizacion !== 'activo') {
+        mostrarFeedbackPerfil(usuarioActual.estadoOrganizacion === 'pendiente'
+            ? 'La organización está pendiente de validación. Sus funciones estarán disponibles cuando sea activada.'
+            : 'Completa el perfil de tu organización para continuar.');
+    }
 }
 
 const sidebarToggle = document.getElementById('toggle-sidebar-btn');

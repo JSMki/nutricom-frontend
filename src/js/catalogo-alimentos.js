@@ -1,5 +1,5 @@
 import './main.js';
-import { obtenerAlimentos } from './datos.js';
+import { obtenerAlimentos, obtenerCategorias } from './datos.js';
 
 const listaAlimentos = document.getElementById('catalog-foods');
 const busqueda = document.getElementById('catalog-search');
@@ -12,12 +12,7 @@ const detalleTitulo = document.getElementById('catalog-detail-title');
 const detalleContenido = document.getElementById('catalog-detail-content');
 const formatoNumero = new Intl.NumberFormat('es-MX', { maximumFractionDigits: 1 });
 let alimentos = [];
-
-const categoriasPorAlimento = [
-    { palabras: ['jitomate', 'tomate', 'manzana', 'plátano', 'platano', 'zanahoria'], nombre: 'Frutas y verduras' },
-    { palabras: ['arroz', 'frijol', 'avena', 'lenteja'], nombre: 'Granos' },
-    { palabras: ['leche', 'yogur'], nombre: 'Lácteos' },
-];
+let categorias = [];
 
 const sidebarToggle = document.getElementById('toggle-sidebar-btn');
 sidebarToggle?.addEventListener('click', () => {
@@ -38,11 +33,17 @@ function obtenerNombre(alimento) {
 }
 
 function obtenerCategoria(alimento) {
-    if (alimento.categoria) return alimento.categoria;
-    const nombre = normalizar(obtenerNombre(alimento));
-    return categoriasPorAlimento.find(grupo =>
-        grupo.palabras.some(palabra => nombre.includes(normalizar(palabra)))
-    )?.nombre ?? 'Otros';
+    return categorias.find(categoria => String(categoria.id_categoria) === String(alimento.id_categoria))
+        ?.nombre_categoria ?? 'Sin categoría';
+}
+
+function inicializarCategorias() {
+    for (const categoria of categorias.filter(item => item.estado === 'activa')) {
+        const option = document.createElement('option');
+        option.value = String(categoria.id_categoria);
+        option.textContent = categoria.nombre_categoria;
+        filtroCategoria.append(option);
+    }
 }
 
 function crearElemento(etiqueta, clase, texto) {
@@ -72,7 +73,7 @@ function mostrarDetalle(alimento) {
     agregarCampoDetalle('Grasas', `${formatoNumero.format(Number(alimento.grasas) || 0)} g`);
     agregarCampoDetalle(
         'Estado',
-        alimento.estado === 'disponible' ? 'Disponible' : alimento.estado === 'agotado' ? 'Agotado' : alimento.estado,
+        alimento.estado === 'activo' ? 'Activo' : 'Inactivo',
     );
     dialogoDetalle.showModal();
 }
@@ -146,7 +147,7 @@ function renderizar() {
             alimento.unidad_medida,
         ].join(' ')).includes(termino))
         &&
-        (!categoriaSeleccionada || obtenerCategoria(alimento) === categoriaSeleccionada)
+        (!categoriaSeleccionada || String(alimento.id_categoria) === categoriaSeleccionada)
         && (!unidadSeleccionada || alimento.unidad_medida === unidadSeleccionada)
     );
 
@@ -180,7 +181,9 @@ dialogoDetalle.addEventListener('click', evento => {
 });
 
 try {
-    alimentos = await obtenerAlimentos();
+    [alimentos, categorias] = await Promise.all([obtenerAlimentos(), obtenerCategorias()]);
+    alimentos = alimentos.filter(alimento => alimento.estado === 'activo');
+    inicializarCategorias();
     inicializarUnidades();
     renderizar();
 } catch (error) {

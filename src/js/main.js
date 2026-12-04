@@ -1,4 +1,4 @@
-import { api } from './api.js';
+import { ApiError, api } from './api.js';
 import { cerrarSesion, obtenerToken, obtenerUsuario } from './sesion.js';
 import { normalizarRol, puedeEntrar, rolesValidos } from './permisos.js';
 
@@ -57,12 +57,15 @@ function actualizarPerfil(usuario, nombre, rol) {
     if (inicialesElemento) inicialesElemento.textContent = iniciales;
 }
 
-function configurarNavegacion(rol) {
+function configurarNavegacion(rol, estadoOrganizacion = 'activo') {
     document.querySelectorAll('.home-sidebar__link[href]').forEach(enlace => {
         const archivo = new URL(enlace.href).pathname.split('/').pop() || '';
         const pagina = archivo.replace(/\.html$/i, '').toLocaleLowerCase('es-MX');
 
-        if (!puedeEntrar(pagina, rol)) {
+        const organizacionPendiente = rol === 'organizacion'
+            && estadoOrganizacion !== 'activo'
+            && pagina !== 'home';
+        if (!puedeEntrar(pagina, rol) || organizacionPendiente) {
             enlace.closest('.home-sidebar__item')?.remove();
         }
     });
@@ -136,13 +139,35 @@ async function inicializarAutenticacion() {
         return esperarRedireccion();
     }
 
-    if (!puedeEntrar(obtenerPaginaActual(), rol)) {
+    let estadoOrganizacion = 'activo';
+    if (rol === 'organizacion') {
+        try {
+            const respuestaPerfil = await api.get('/api/organizaciones/mia');
+            const perfil = respuestaPerfil?.organizacion ?? respuestaPerfil?.data ?? respuestaPerfil;
+            estadoOrganizacion = String(perfil?.estado ?? perfil?.status ?? '')
+                .trim()
+                .toLocaleLowerCase('es-MX');
+        } catch (error) {
+            if (error instanceof ApiError && error.status === 404) {
+                estadoOrganizacion = 'sin_perfil';
+            } else {
+                mostrarError(error instanceof Error
+                    ? error.message
+                    : 'No se pudo validar el perfil de organización.');
+                return esperarRedireccion();
+            }
+        }
+    }
+
+    const paginaActual = obtenerPaginaActual();
+    if (!puedeEntrar(paginaActual, rol)
+        || (rol === 'organizacion' && estadoOrganizacion !== 'activo' && paginaActual !== 'home')) {
         window.location.replace('./home.html');
         return esperarRedireccion();
     }
 
     actualizarPerfil(usuario, nombre, rol);
-    configurarNavegacion(rol);
+    configurarNavegacion(rol, estadoOrganizacion);
     document.body.style.visibility = '';
 
     return {
@@ -152,6 +177,7 @@ async function inicializarAutenticacion() {
         role: rol,
         rol,
         nombreRol: usuario.nombreRol ?? usuario.roleName ?? etiquetasRoles[rol],
+        estadoOrganizacion,
     };
 }
 

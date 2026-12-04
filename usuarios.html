@@ -21,9 +21,6 @@
                 <p>Administra las familias y personas registradas en el programa.</p>
             </div>
             <div class="usuarios-page__header-actions">
-                <button type="button" class="home-action usuarios-page__button usuarios-page__button--secondary" id="btn-abrir-solicitud">
-                    <span aria-hidden="true">＋</span> Hacer solicitud
-                </button>
                 <button type="button" class="home-action home-action--primary" id="btn-abrir-usuario">
                     <span aria-hidden="true">＋</span> Agregar usuario
                 </button>
@@ -151,40 +148,6 @@
                 <div class="usuarios-modal__actions">
                     <button type="button" class="usuarios-modal__cancel-button" id="btn-cancel-user">Cancelar</button>
                     <button type="submit" id="btn-guardar-usuario" class="home-action home-action--primary">Crear usuario</button>
-                </div>
-            </form>
-        </div>
-    </div>
-
-    <!-- MODAL 2: HACER SOLICITUD (POST /api/requests) -->
-    <div class="usuarios-modal" id="modal-solicitud" hidden>
-        <div class="usuarios-modal__card" role="dialog" aria-modal="true" aria-labelledby="titulo-modal-sol">
-            <div class="usuarios-modal__header">
-                <h2 id="titulo-modal-sol">Nueva solicitud de apoyo</h2>
-                <button type="button" class="usuarios-modal__close" id="btn-cerrar-sol" aria-label="Cerrar">&times;</button>
-            </div>
-            <form id="form-solicitud" class="usuarios-modal__form">
-                <div class="usuarios-modal__field">
-                    <label for="s-titular">Beneficiario solicitante</label>
-                    <input type="text" id="s-titular" placeholder="Ej. María López García" required>
-                </div>
-                <div class="usuarios-modal__form-row">
-                    <div class="usuarios-modal__field">
-                        <label for="s-tipo">Tipo de despensa</label>
-                        <select id="s-tipo">
-                            <option value="Despensa Básica">Despensa Básica</option>
-                            <option value="Frutas y Verduras">Frutas y Verduras</option>
-                            <option value="Apoyo Infantil">Apoyo Infantil</option>
-                        </select>
-                    </div>
-                    <div class="usuarios-modal__field">
-                        <label for="s-integrantes">Integrantes</label>
-                        <input type="number" id="s-integrantes" min="1" value="4" required>
-                    </div>
-                </div>
-                <div class="usuarios-modal__actions">
-                    <button type="button" class="usuarios-modal__cancel-button" id="btn-cancel-sol">Cancelar</button>
-                    <button type="submit" class="home-action home-action--primary">Enviar solicitud</button>
                 </div>
             </form>
         </div>

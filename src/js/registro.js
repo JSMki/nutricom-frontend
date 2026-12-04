@@ -10,15 +10,18 @@ const textoBoton = botonEnviar.innerHTML;
 const tiposCuenta = {
     beneficiario: {
         titulo: 'Datos de familia beneficiaria',
-        campos: ['campo-integrantes'],
+        campos: ['campo-telefono', 'campo-integrantes', 'campo-colonia', 'campo-direccion'],
+        obligatorios: ['campo-integrantes'],
     },
     comercio: {
         titulo: 'Datos de comercio',
-        campos: ['campo-nombre-comercial', 'campo-tipo-comercio'],
+        campos: ['campo-nombre-comercial', 'campo-tipo-comercio', 'campo-colonia', 'campo-direccion'],
+        obligatorios: ['campo-nombre-comercial'],
     },
     organizacion: {
         titulo: 'Datos de organización',
-        campos: ['campo-nombre-organizacion', 'campo-tipo-organizacion'],
+        campos: ['campo-nombre-organizacion', 'campo-tipo-organizacion', 'campo-direccion'],
+        obligatorios: ['campo-nombre-organizacion'],
     },
 };
 
@@ -35,10 +38,10 @@ function seleccionarTipoCuenta(tipoCuenta) {
         boton.setAttribute('aria-pressed', String(seleccionado));
     });
 
-    document.querySelectorAll('.signup-field--conditional, #campo-integrantes').forEach(campo => {
+    document.querySelectorAll('.signup-field--conditional').forEach(campo => {
         const visible = configuracion.campos.includes(campo.id);
         campo.hidden = !visible;
-        campo.querySelector('input').required = visible;
+        campo.querySelector('input').required = visible && configuracion.obligatorios.includes(campo.id);
     });
 }
 
@@ -68,7 +71,9 @@ formulario.addEventListener('submit', async evento => {
     try {
         const datos = Object.fromEntries(new FormData(formulario));
         await registrarCuenta({ ...datos, tipoCuenta: tipoCuentaActual });
-        mostrarFeedback('Tu cuenta se registró correctamente en el servidor.');
+        mostrarFeedback(tipoCuentaActual === 'organizacion'
+            ? 'Tu cuenta se registró correctamente. La organización queda pendiente de validación.'
+            : 'Tu cuenta y perfil se registraron correctamente.');
         formulario.reset();
         seleccionarTipoCuenta(tipoCuentaActual);
     } catch (error) {
