@@ -3,8 +3,13 @@ import {
     atenderSiguienteSolicitud,
     obtenerSolicitudesRecibidas,
 } from './datos.js';
+import { crearPaginacion } from './paginacion.js';
 
 const cuerpoTabla = document.getElementById('requests-table-body');
+const paginacionSolicitudes = crearPaginacion(
+    cuerpoTabla.closest('.received-page__table-wrap'),
+    'solicitudes',
+);
 const busqueda = document.getElementById('requests-search');
 const filtroEstado = document.getElementById('requests-status');
 const contador = document.getElementById('requests-count');
@@ -130,11 +135,13 @@ function abrirDetalle(solicitud) {
 
 function renderizar() {
     if (estadoCarga === 'cargando') {
+        paginacionSolicitudes.limpiar();
         contador.textContent = 'Cargando solicitudes...';
         mostrarMensaje('Cargando solicitudes...');
         return;
     }
     if (estadoCarga === 'error') {
+        paginacionSolicitudes.limpiar();
         contador.textContent = 'No disponible';
         mostrarMensaje(errorCarga);
         return;
@@ -157,12 +164,13 @@ function renderizar() {
     document.getElementById('requests-served-count').textContent =
         String(solicitudes.filter(item => normalizar(item.estado) !== 'pendiente').length);
     contador.textContent = `${filtradas.length} ${filtradas.length === 1 ? 'solicitud' : 'solicitudes'}`;
+    const visibles = paginacionSolicitudes.paginar(filtradas, renderizar);
     if (!filtradas.length) {
         mostrarMensaje(solicitudes.length ? 'No hay solicitudes que coincidan con los filtros.' : 'No hay solicitudes recibidas por el momento.');
         return;
     }
 
-    const filas = filtradas.map(solicitud => {
+    const filas = visibles.map(solicitud => {
         const fila = document.createElement('tr');
         const prioridad = crearElemento(
             'span',
@@ -241,8 +249,13 @@ async function atenderSiguiente() {
     }
 }
 
-busqueda.addEventListener('input', renderizar);
-filtroEstado.addEventListener('change', renderizar);
+function reiniciarPaginacion() {
+    paginacionSolicitudes.reiniciar();
+    renderizar();
+}
+
+busqueda.addEventListener('input', reiniciarPaginacion);
+filtroEstado.addEventListener('change', reiniciarPaginacion);
 document.getElementById('request-detail-close').addEventListener('click', () => dialogo.close());
 botonAtenderSiguiente.addEventListener('click', atenderSiguiente);
 dialogo.addEventListener('click', evento => {

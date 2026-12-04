@@ -1,0 +1,32 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="theme-color" content="#103f32">
+    <title>Validar organizaciones - NutriComunidad</title>
+    <link rel="stylesheet" href="./src/css/organizaciones-pendientes.css">
+</head>
+<body class="home-layout organizations-review-page">
+    <include src="homesidebar.html"></include>
+    <include src="homeheader.html"></include>
+
+    <main class="home-main organizations-review">
+        <header class="organizations-review__header">
+            <div>
+                <p class="organizations-review__eyebrow">ADMINISTRACIÓN</p>
+                <h1 class="organizations-review__title">Validar organizaciones</h1>
+                <p class="organizations-review__description">Revisa los perfiles nuevos y activa o rechaza su acceso a las funciones de organización.</p>
+            </div>
+            <button class="home-action home-action--primary" id="organizations-refresh" type="button">Actualizar lista</button>
+        </header>
+
+        <p class="organizations-review__feedback" id="organizations-feedback" role="status" aria-live="polite" hidden></p>
+        <section class="organizations-review__list" id="organizations-list" aria-label="Organizaciones pendientes">
+            <p class="organizations-review__message">Cargando organizaciones pendientes...</p>
+        </section>
+    </main>
+
+    <script type="module" src="./src/js/organizaciones-pendientes.js"></script>
+</body>
+</html>

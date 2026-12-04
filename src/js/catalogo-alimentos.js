@@ -1,7 +1,9 @@
 import './main.js';
 import { obtenerAlimentos, obtenerCategorias } from './datos.js';
+import { crearPaginacion } from './paginacion.js';
 
 const listaAlimentos = document.getElementById('catalog-foods');
+const paginacionAlimentos = crearPaginacion(listaAlimentos, 'alimentos');
 const busqueda = document.getElementById('catalog-search');
 const filtroCategoria = document.getElementById('catalog-category');
 const filtroUnidad = document.getElementById('catalog-unit');
@@ -151,6 +153,7 @@ function renderizar() {
         && (!unidadSeleccionada || alimento.unidad_medida === unidadSeleccionada)
     );
 
+    const visibles = paginacionAlimentos.paginar(filtrados, renderizar);
     contador.textContent = `${filtrados.length} ${filtrados.length === 1 ? 'alimento' : 'alimentos'}`;
     if (filtrados.length === 0) {
         listaAlimentos.replaceChildren(
@@ -158,10 +161,11 @@ function renderizar() {
         );
         return;
     }
-    listaAlimentos.replaceChildren(...filtrados.map(crearFila));
+    listaAlimentos.replaceChildren(...visibles.map(crearFila));
 }
 
 function mostrarError(error) {
+    paginacionAlimentos.limpiar();
     contador.textContent = 'Catálogo no disponible';
     listaAlimentos.replaceChildren(
         crearElemento(
@@ -172,9 +176,14 @@ function mostrarError(error) {
     );
 }
 
-busqueda.addEventListener('input', renderizar);
-filtroCategoria.addEventListener('change', renderizar);
-filtroUnidad.addEventListener('change', renderizar);
+function reiniciarPaginacion() {
+    paginacionAlimentos.reiniciar();
+    renderizar();
+}
+
+busqueda.addEventListener('input', reiniciarPaginacion);
+filtroCategoria.addEventListener('change', reiniciarPaginacion);
+filtroUnidad.addEventListener('change', reiniciarPaginacion);
 document.getElementById('catalog-detail-close').addEventListener('click', () => dialogoDetalle.close());
 dialogoDetalle.addEventListener('click', evento => {
     if (evento.target === dialogoDetalle) dialogoDetalle.close();

@@ -7,11 +7,13 @@ export const rolesValidos = [
 
 const paginasPorRol = {
     home: rolesValidos,
-    'nueva-solicitud': ['admin', 'beneficiario'],
+    perfil: rolesValidos,
+    'nueva-solicitud': ['beneficiario'],
     'mis-pedidos': ['beneficiario'],
     'preferencias-alergias': ['beneficiario'],
     'catalogo-alimentos': ['beneficiario'],
     usuarios: ['admin'],
+    'organizaciones-pendientes': ['admin'],
     usuario: ['admin'],
     alimentos: ['admin'],
     'alimento-detalle': ['admin'],
@@ -19,6 +21,8 @@ const paginasPorRol = {
     recetas: ['admin', 'beneficiario'],
     donaciones: ['admin', 'comercio'], 
     'donaciones-disponibles': ['organizacion'],
+    'mis-reclamos': ['organizacion'],
+    'mi-inventario': ['organizacion'],
     'detalle-donacion': ['organizacion'],
     'reclamar-donacion': ['organizacion'],
     'solicitudes-recibidas': ['organizacion'],

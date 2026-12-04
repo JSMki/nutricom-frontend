@@ -1,10 +1,16 @@
+import './main.js';
 import {
     marcarEntregaEntregada,
     obtenerEntregas,
     programarEntrega,
 } from './datos.js';
+import { crearPaginacion } from './paginacion.js';
 
 const cuerpoTabla = document.getElementById('deliveries-table-body');
+const paginacionEntregas = crearPaginacion(
+    cuerpoTabla.closest('.deliveries-page__table-wrap'),
+    'entregas',
+);
 const busqueda = document.getElementById('deliveries-search');
 const filtroEstado = document.getElementById('deliveries-status');
 const contador = document.getElementById('deliveries-count');
@@ -86,6 +92,14 @@ function mostrarMensaje(mensaje) {
     cuerpoTabla.replaceChildren(fila);
 }
 
+function mostrarAccesoSolicitudes() {
+    mostrarMensaje('Todavía no tienes entregas. Atiende una solicitud para crear la entrega de tu organización.');
+    const celda = cuerpoTabla.querySelector('.deliveries-page__message');
+    const enlace = crearElemento('a', 'deliveries-page__empty-action', 'Revisar solicitudes recibidas');
+    enlace.href = './solicitudes-recibidas.html';
+    celda.append(document.createElement('br'), enlace);
+}
+
 function crearDato(contenedor, etiqueta, valor) {
     const dato = document.createElement('div');
     dato.append(
@@ -129,11 +143,13 @@ function abrirDetalle(entrega) {
 
 function renderizar() {
     if (estadoCarga === 'cargando') {
+        paginacionEntregas.limpiar();
         contador.textContent = 'Cargando entregas...';
         mostrarMensaje('Cargando entregas...');
         return;
     }
     if (estadoCarga === 'error') {
+        paginacionEntregas.limpiar();
         contador.textContent = 'No disponible';
         mostrarMensaje(errorCarga);
         return;
@@ -155,12 +171,14 @@ function renderizar() {
     document.getElementById('deliveries-completed-count').textContent =
         String(entregas.filter(item => item.estado === 'Entregada').length);
     contador.textContent = `${filtradas.length} ${filtradas.length === 1 ? 'entrega' : 'entregas'}`;
+    const visibles = paginacionEntregas.paginar(filtradas, renderizar);
     if (!filtradas.length) {
-        mostrarMensaje(entregas.length ? 'No hay entregas que coincidan con los filtros.' : 'Todavía no hay entregas. Acepta una solicitud para crear la primera.');
+        if (entregas.length) mostrarMensaje('No hay entregas que coincidan con los filtros.');
+        else mostrarAccesoSolicitudes();
         return;
     }
 
-    const filas = filtradas.map(entrega => {
+    const filas = visibles.map(entrega => {
         const fila = document.createElement('tr');
         const clase = estadoClase(entrega.estado);
         const estado = crearElemento(
@@ -259,8 +277,13 @@ botonConfirmar.addEventListener('click', async () => {
     }
 });
 
-busqueda.addEventListener('input', renderizar);
-filtroEstado.addEventListener('change', renderizar);
+function reiniciarPaginacion() {
+    paginacionEntregas.reiniciar();
+    renderizar();
+}
+
+busqueda.addEventListener('input', reiniciarPaginacion);
+filtroEstado.addEventListener('change', reiniciarPaginacion);
 document.getElementById('delivery-detail-close').addEventListener('click', () => dialogo.close());
 document.getElementById('delivery-detail-dismiss').addEventListener('click', () => dialogo.close());
 dialogo.addEventListener('click', evento => {

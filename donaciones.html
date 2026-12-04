@@ -133,6 +133,24 @@
         </div>
     </dialog>
 
+    <dialog class="donacion-dialog" id="donacion-claims-dialog" aria-labelledby="donacion-claims-title">
+        <div class="donacion-dialog__surface">
+            <header class="donacion-dialog__header">
+                <div>
+                    <p class="donaciones-page__eyebrow">SOLICITUDES DE ORGANIZACIONES</p>
+                    <h2 id="donacion-claims-title">Reclamos de la donación</h2>
+                </div>
+                <button class="donacion-dialog__close" id="donacion-claims-close" type="button" aria-label="Cerrar">×</button>
+            </header>
+            <p class="donacion-form__error" id="donacion-claims-feedback" role="status" aria-live="polite" hidden></p>
+            <div class="donacion-claims-list" id="donacion-claims-list"></div>
+            <footer class="donacion-form__actions">
+                <button class="donacion-form__button donacion-form__button--secondary" id="donacion-claims-dismiss" type="button">Cerrar</button>
+                <button class="donacion-form__button donacion-form__button--primary" id="donacion-claims-accept" type="button" disabled>Aceptar siguiente reclamo</button>
+            </footer>
+        </div>
+    </dialog>
+
     <dialog class="donacion-dialog donacion-dialog--food" id="donacion-food-dialog" aria-labelledby="donacion-food-title">
         <div class="donacion-dialog__surface">
             <header class="donacion-dialog__header">

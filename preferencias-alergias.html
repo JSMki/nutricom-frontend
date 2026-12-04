@@ -64,9 +64,10 @@
             <form class="bienestar-dialog__form" id="preferencia-form">
                 <label class="bienestar-dialog__field" for="preferencia-nombre">
                     <span>Tipo de preferencia</span>
-                    <select id="preferencia-nombre" name="idTipoPreferencia" required>
+                    <select id="preferencia-nombre" name="idTipoPreferencia" size="5" required aria-describedby="preferencia-selector-ayuda">
                         <option value="">Selecciona una preferencia</option>
                     </select>
+                    <small class="bienestar-dialog__hint" id="preferencia-selector-ayuda">Desplázate dentro de la lista para ver todas las opciones.</small>
                 </label>
                 <label class="bienestar-dialog__field" for="preferencia-descripcion">
                     <span>Descripción</span>

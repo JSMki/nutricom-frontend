@@ -14,8 +14,9 @@
     <p class="home-sidebar__section-label">Accesos rápidos</p>
     <ul class="home-sidebar__list">
       <li class="home-sidebar__item"><a class="home-sidebar__link" href="./home.html" aria-current="page"><span class="home-sidebar__icon" aria-hidden="true">⌂</span><span class="home-sidebar__text">Resumen</span></a></li>
-      <li class="home-sidebar__item"><a class="home-sidebar__link" href="./home.html#organization-profile"><span class="home-sidebar__icon" aria-hidden="true">◎</span><span class="home-sidebar__text">Mi perfil</span></a></li>
+      <li class="home-sidebar__item"><a class="home-sidebar__link" href="./perfil.html"><span class="home-sidebar__icon" aria-hidden="true">◎</span><span class="home-sidebar__text">Mi perfil</span></a></li>
       <li class="home-sidebar__item"><a class="home-sidebar__link" href="./usuarios.html"><span class="home-sidebar__icon" aria-hidden="true">♧</span><span class="home-sidebar__text">Usuarios y familias</span></a></li>
+      <li class="home-sidebar__item"><a class="home-sidebar__link" href="./organizaciones-pendientes.html"><span class="home-sidebar__icon" aria-hidden="true">✓</span><span class="home-sidebar__text">Validar organizaciones</span></a></li>
       <li class="home-sidebar__item"><a class="home-sidebar__link" href="./nueva-solicitud.html"><span class="home-sidebar__icon" aria-hidden="true">▤</span><span class="home-sidebar__text">Solicitudes</span></a></li>
       <li class="home-sidebar__item"><a class="home-sidebar__link" href="./mis-pedidos.html"><span class="home-sidebar__icon" aria-hidden="true">▣</span><span class="home-sidebar__text">Mis pedidos</span></a></li>
       <li class="home-sidebar__item"><a class="home-sidebar__link" href="./preferencias-alergias.html"><span class="home-sidebar__icon" aria-hidden="true">♡</span><span class="home-sidebar__text">Preferencias y alergias</span></a></li>
@@ -23,16 +24,18 @@
       <li class="home-sidebar__item"><a class="home-sidebar__link" href="./alimentos.html"><span class="home-sidebar__icon" aria-hidden="true">♨</span><span class="home-sidebar__text">Alimentos</span></a></li>
       <li class="home-sidebar__item"><a class="home-sidebar__link" href="./donaciones.html"><span class="home-sidebar__icon" aria-hidden="true">♡</span><span class="home-sidebar__text">Nueva donación</span></a></li>
       <li class="home-sidebar__item"><a class="home-sidebar__link" href="./donaciones-disponibles.html"><span class="home-sidebar__icon" aria-hidden="true">▣</span><span class="home-sidebar__text">Donaciones disponibles</span></a></li>
+      <li class="home-sidebar__item"><a class="home-sidebar__link" href="./mis-reclamos.html"><span class="home-sidebar__icon" aria-hidden="true">✓</span><span class="home-sidebar__text">Mis reclamos</span></a></li>
+      <li class="home-sidebar__item"><a class="home-sidebar__link" href="./mi-inventario.html"><span class="home-sidebar__icon" aria-hidden="true">▦</span><span class="home-sidebar__text">Mi inventario</span></a></li>
       <li class="home-sidebar__item"><a class="home-sidebar__link" href="./solicitudes-recibidas.html"><span class="home-sidebar__icon" aria-hidden="true">▤</span><span class="home-sidebar__text">Solicitudes recibidas</span></a></li>
       <li class="home-sidebar__item"><a class="home-sidebar__link" href="./entregas.html"><span class="home-sidebar__icon" aria-hidden="true">▣</span><span class="home-sidebar__text">Entregas</span></a></li>
       <li class="home-sidebar__item"><a class="home-sidebar__link" href="./recetas.html"><span class="home-sidebar__icon" aria-hidden="true">▤</span><span class="home-sidebar__text">Recetas económicas</span></a></li>
     </ul>
   </nav>
 
-  <section class="home-sidebar__impact" aria-label="Impacto del mes">
-    <p>Indicadores</p>
-    <strong>—</strong>
-    <small>Resumen agregado no disponible en la API</small>
+  <section class="home-sidebar__impact" id="sidebar-activity" aria-label="Actividad de tu cuenta">
+    <p id="sidebar-activity-label">Actividad</p>
+    <strong id="sidebar-activity-value" aria-live="polite">…</strong>
+    <small id="sidebar-activity-detail">Cargando resumen...</small>
   </section>
 
   <div class="home-sidebar__footer">

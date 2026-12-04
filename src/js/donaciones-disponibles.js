@@ -1,12 +1,19 @@
 import { usuarioAutenticado } from './main.js';
-import { obtenerDonacionesDisponibles } from './datos.js';
+import {
+    obtenerDonacionesDisponibles,
+    obtenerMisReclamosDonaciones,
+} from './datos.js';
+import { crearPaginacion } from './paginacion.js';
 
 const lista = document.getElementById('donations-grid');
+const paginacionDonaciones = crearPaginacion(lista, 'donaciones');
 const busqueda = document.getElementById('donations-search');
 const orden = document.getElementById('donations-sort');
 const contador = document.getElementById('donations-count');
 const formatoNumero = new Intl.NumberFormat('es-MX', { maximumFractionDigits: 2 });
 let donaciones = [];
+let reclamos = [];
+let errorReclamos = '';
 
 const toggleSidebar = document.getElementById('toggle-sidebar-btn');
 toggleSidebar?.addEventListener('click', () => {
@@ -56,6 +63,14 @@ function cantidadesPorUnidad(donacion) {
     }
     return [...cantidades].map(([unidad, cantidad]) => `${formatoNumero.format(cantidad)} ${unidad}`).join(' · ')
         || 'Unidad no informada';
+}
+
+function estadoReclamo(reclamo) {
+    const estado = normalizar(reclamo.estado_reclamo);
+    if (['aceptado', 'accepted'].includes(estado)) return 'Aceptado por el comercio';
+    if (['rechazado', 'rejected'].includes(estado)) return 'Rechazado por el comercio';
+    if (['cancelado', 'cancelled', 'canceled'].includes(estado)) return 'Cancelado';
+    return 'Pendiente de respuesta del comercio';
 }
 
 function vencePronto(detalle) {
@@ -131,8 +146,12 @@ function crearTarjeta(donacion) {
     const boton = crearElemento('button', 'donation-card__claim', 'Reclamar donación');
     boton.type = 'button';
     const organizacionActiva = usuarioAutenticado?.estadoOrganizacion === 'activo';
-    boton.disabled = !organizacionActiva;
-    if (!organizacionActiva) {
+    const reclamoPropio = reclamos.find(reclamo => Number(reclamo.id_donacion) === Number(donacion.id_donacion));
+    boton.disabled = !organizacionActiva || Boolean(reclamoPropio);
+    if (reclamoPropio) {
+        boton.textContent = 'Ya reclamaste esta donación';
+        boton.title = estadoReclamo(reclamoPropio);
+    } else if (!organizacionActiva) {
         boton.textContent = 'Requiere validación';
         boton.title = 'La organización debe estar activa para reclamar donaciones.';
     }
@@ -157,8 +176,20 @@ function crearTarjeta(donacion) {
 }
 
 function renderizar() {
+    if (errorReclamos) {
+        contador.textContent = 'Reclamos no disponibles';
+        lista.replaceChildren(crearElemento(
+            'p',
+            'donations-message donations-message--error',
+            `No se pudo comprobar si ya reclamaste estas donaciones: ${errorReclamos}`,
+        ));
+        return;
+    }
+
     const termino = normalizar(busqueda.value);
-    const filtradas = donaciones.filter(donacion => {
+    const idsReclamados = new Set(reclamos.map(reclamo => Number(reclamo.id_donacion)));
+    const disponibles = donaciones.filter(donacion => !idsReclamados.has(Number(donacion.id_donacion)));
+    const filtradas = disponibles.filter(donacion => {
         const coincideComercio = normalizar(donacion.comercio?.nombre_comercial).includes(termino);
         const coincideAlimento = donacion.detalles?.some(detalle =>
             normalizar(detalle.nombre_alimento).includes(termino)
@@ -169,22 +200,49 @@ function renderizar() {
     filtradas.sort((a, b) => orden.value === 'quantity'
         ? (b.detalles?.length ?? 0) - (a.detalles?.length ?? 0)
         : String(b.fecha_donacion).localeCompare(String(a.fecha_donacion)));
+    const visibles = paginacionDonaciones.paginar(filtradas, renderizar);
     contador.textContent = `${filtradas.length} ${filtradas.length === 1 ? 'donación' : 'donaciones'}`;
 
     if (filtradas.length === 0) {
         lista.replaceChildren(crearElemento(
             'p',
             'donations-message',
-            donaciones.length
+            disponibles.length
                 ? 'No encontramos donaciones que coincidan con tu búsqueda.'
                 : 'No hay donaciones disponibles por el momento.',
         ));
         return;
     }
-    lista.replaceChildren(...filtradas.map(crearTarjeta));
+    lista.replaceChildren(...visibles.map(crearTarjeta));
+}
+
+async function cargarDatos() {
+    const resultados = await Promise.allSettled([
+        obtenerDonacionesDisponibles(),
+        obtenerMisReclamosDonaciones(),
+    ]);
+
+    if (resultados[0].status === 'fulfilled') {
+        donaciones = resultados[0].value;
+    } else {
+        mostrarError(resultados[0].reason);
+        return;
+    }
+
+    if (resultados[1].status === 'fulfilled') {
+        errorReclamos = '';
+        reclamos = resultados[1].value;
+    } else {
+        errorReclamos = resultados[1].reason instanceof Error
+            ? resultados[1].reason.message
+            : 'Error desconocido.';
+        reclamos = [];
+    }
+    renderizar();
 }
 
 function mostrarError(error) {
+    paginacionDonaciones.limpiar();
     contador.textContent = 'Donaciones no disponibles';
     lista.replaceChildren(crearElemento(
         'p',
@@ -193,12 +251,16 @@ function mostrarError(error) {
     ));
 }
 
-busqueda.addEventListener('input', renderizar);
-orden.addEventListener('change', renderizar);
+function reiniciarPaginacion() {
+    paginacionDonaciones.reiniciar();
+    renderizar();
+}
+
+busqueda.addEventListener('input', reiniciarPaginacion);
+orden.addEventListener('change', reiniciarPaginacion);
 
 try {
-    donaciones = await obtenerDonacionesDisponibles();
-    renderizar();
+    await cargarDatos();
 } catch (error) {
     mostrarError(error);
 }

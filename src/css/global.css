@@ -204,3 +204,53 @@ form,
     transition-duration: 0.01ms !important;
   }
 }
+
+.records-pagination {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-top: 14px;
+  padding: 12px 14px;
+  border: 1px solid var(--color-border);
+  border-radius: 10px;
+  background: var(--color-surface);
+  color: var(--color-text-muted);
+  font-size: 12px;
+}
+
+.records-pagination__controls {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.records-pagination__button {
+  min-width: 34px;
+  min-height: 34px;
+  padding: 5px 9px;
+  border: 1px solid var(--color-border);
+  border-radius: 7px;
+  background: var(--color-surface);
+  color: var(--color-text-main);
+  cursor: pointer;
+  font: inherit;
+}
+
+.records-pagination__button--active {
+  border-color: var(--color-secondary);
+  background: var(--color-secondary);
+  color: #ffffff;
+}
+
+.records-pagination__button:disabled {
+  cursor: not-allowed;
+  opacity: 0.5;
+}
+
+@media (max-width: 520px) {
+  .records-pagination {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+}

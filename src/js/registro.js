@@ -13,7 +13,7 @@ const textoBoton = botonEnviar.innerHTML;
 const tiposCuenta = {
     beneficiario: {
         titulo: 'Datos de familia beneficiaria',
-        campos: ['campo-telefono', 'campo-integrantes', 'campo-colonia', 'campo-direccion'],
+        campos: ['campo-telefono', 'campo-integrantes', 'campo-colonia', 'campo-calle', 'campo-numero'],
         obligatorios: ['campo-integrantes'],
     },
     comercio: {
