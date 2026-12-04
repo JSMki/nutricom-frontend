@@ -57,18 +57,20 @@ function actualizarPerfil(usuario, nombre, rol) {
     if (inicialesElemento) inicialesElemento.textContent = iniciales;
 }
 
-function configurarNavegacion(rol, estadoOrganizacion = 'activo') {
+function configurarNavegacion(rol) {
     document.querySelectorAll('.home-sidebar__link[href]').forEach(enlace => {
         const archivo = new URL(enlace.href).pathname.split('/').pop() || '';
         const pagina = archivo.replace(/\.html$/i, '').toLocaleLowerCase('es-MX');
 
-        const organizacionPendiente = rol === 'organizacion'
-            && estadoOrganizacion !== 'activo'
-            && pagina !== 'home';
-        if (!puedeEntrar(pagina, rol) || organizacionPendiente) {
+        if (!puedeEntrar(pagina, rol)) {
             enlace.closest('.home-sidebar__item')?.remove();
         }
     });
+
+    if (rol === 'admin') {
+        document.querySelector('.home-sidebar__link[href="./home.html#organization-profile"]')
+            ?.closest('.home-sidebar__item')?.remove();
+    }
 
     const paginaActual = obtenerPaginaActual();
     const destinosPorDetalle = {
@@ -80,9 +82,9 @@ function configurarNavegacion(rol, estadoOrganizacion = 'activo') {
         entregas: 'entregas',
     };
     const destinoActivo = destinosPorDetalle[paginaActual] ?? paginaActual;
-    const enlaceActivo = document.querySelector(
-        `.home-sidebar__link[href="./${destinoActivo}.html"]`,
-    );
+    const enlaceActivo = window.location.hash === '#organization-profile'
+        ? document.querySelector('.home-sidebar__link[href="./home.html#organization-profile"]')
+        : document.querySelector(`.home-sidebar__link[href="./${destinoActivo}.html"]`);
 
     document.querySelectorAll('.home-sidebar__link[aria-current="page"]').forEach(enlace => {
         enlace.removeAttribute('aria-current');
@@ -144,9 +146,12 @@ async function inicializarAutenticacion() {
         try {
             const respuestaPerfil = await api.get('/api/organizaciones/mia');
             const perfil = respuestaPerfil?.organizacion ?? respuestaPerfil?.data ?? respuestaPerfil;
-            estadoOrganizacion = String(perfil?.estado ?? perfil?.status ?? '')
-                .trim()
-                .toLocaleLowerCase('es-MX');
+            const estado = String(perfil?.estado ?? perfil?.status ?? '').trim().toLocaleLowerCase('es-MX');
+            estadoOrganizacion = ['activo', 'active'].includes(estado)
+                ? 'activo'
+                : ['pendiente', 'pending', 'pendiente de validación'].includes(estado)
+                    ? 'pendiente'
+                    : estado;
         } catch (error) {
             if (error instanceof ApiError && error.status === 404) {
                 estadoOrganizacion = 'sin_perfil';
@@ -160,14 +165,13 @@ async function inicializarAutenticacion() {
     }
 
     const paginaActual = obtenerPaginaActual();
-    if (!puedeEntrar(paginaActual, rol)
-        || (rol === 'organizacion' && estadoOrganizacion !== 'activo' && paginaActual !== 'home')) {
+    if (!puedeEntrar(paginaActual, rol)) {
         window.location.replace('./home.html');
         return esperarRedireccion();
     }
 
     actualizarPerfil(usuario, nombre, rol);
-    configurarNavegacion(rol, estadoOrganizacion);
+    configurarNavegacion(rol);
     document.body.style.visibility = '';
 
     return {

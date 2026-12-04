@@ -18,12 +18,38 @@ let donaciones = [];
 
 // Función para obtener los widgets del Home
 export async function obtenerResumenDashboard() {
+    const rol = String(obtenerUsuario()?.role ?? obtenerUsuario()?.rol ?? '').toLocaleLowerCase('es-MX');
+    const respuestas = await Promise.all([
+        obtenerDonaciones().catch(() => null),
+        rol === 'admin'
+            ? api.get('/api/beneficiarios').then(respuesta => obtenerLista(respuesta, ['beneficiarios'])).catch(() => null)
+            : rol === 'organizacion'
+                ? api.get('/api/beneficiarios/registrados').then(respuesta => obtenerLista(respuesta, ['beneficiarios'])).catch(() => null)
+                : Promise.resolve(null),
+        ['comercio', 'organizacion'].includes(rol)
+            ? api.get('/api/lots/mine').then(respuesta => obtenerLista(respuesta, ['lots', 'lotes'])).catch(() => null)
+            : Promise.resolve(null),
+    ]);
+    const [donacionesApi, beneficiariosApi, lotesApi] = respuestas;
+    const entregadas = donacionesApi?.filter(donacion => donacion.estado === 'entregada') ?? [];
+    const normalizarTexto = texto => String(texto ?? '').trim().toLocaleLowerCase('es-MX');
+    const kilosRecuperados = entregadas.reduce((total, donacion) => total + (donacion.detalles ?? [])
+        .filter(detalle => ['kg', 'kilogramo', 'kilogramos'].includes(normalizarTexto(detalle.abreviatura || detalle.unidad_medida)))
+        .reduce((subtotal, detalle) => subtotal + Number(detalle.cantidad || 0), 0), 0);
+    const fechaLimite = new Date();
+    fechaLimite.setDate(fechaLimite.getDate() + 30);
+    const fechaHoy = new Date().toISOString().slice(0, 10);
+    const fechaMaxima = fechaLimite.toISOString().slice(0, 10);
+    const productosPorCaducar = lotesApi?.filter(lote => {
+        const fecha = lote.fechaCaducidad ?? lote.fecha_caducidad;
+        return fecha && fecha >= fechaHoy && fecha <= fechaMaxima;
+    }).length ?? null;
+
     return {
-        disponible: false,
-        kilosRecuperados: null,
-        productosPorCaducar: null,
-        familiasBeneficiadas: null,
-        donacionesPendientes: null,
+        kilosRecuperados: donacionesApi ? kilosRecuperados : null,
+        productosPorCaducar,
+        familiasBeneficiadas: beneficiariosApi?.length ?? null,
+        donacionesPendientes: donacionesApi?.filter(donacion => donacion.estado === 'disponible').length ?? null,
     };
 }
 
@@ -295,6 +321,7 @@ function normalizarAlimento(alimento, unidadesApi) {
         nombre_alimento: alimento.nombreAlimento ?? alimento.nombre_alimento ?? alimento.nombre ?? '',
         descripcion: alimento.descripcion ?? '',
         unidad_medida: alimento.unidadMedida ?? alimento.unidad_medida ?? unidad?.nombre_unidad ?? '',
+        unidad_abreviatura: alimento.abreviatura ?? alimento.unitAbbreviation ?? unidad?.abreviatura ?? unidad?.nombre_unidad ?? '',
         calorias_porcion: alimento.caloriasPorcion ?? alimento.calorias_porcion ?? 0,
         proteinas: alimento.proteinas ?? 0,
         carbohidratos: alimento.carbohidratos ?? 0,
@@ -553,28 +580,38 @@ export async function actualizarComercioMio(datos) {
 }
 
 export async function obtenerDonaciones() {
-    const respuesta = await api.get('/api/donations');
+    const [respuesta, catalogoAlimentos] = await Promise.all([
+        api.get('/api/donations'),
+        obtenerAlimentos(),
+    ]);
     const lista = obtenerLista(respuesta, ['donations', 'donaciones']);
     if (!lista) throw new Error('El servidor devolvió una lista de donaciones inválida.');
-    return Promise.all(lista.map(cargarDonacionCompleta));
+    return Promise.all(lista.map(donacion => cargarDonacionCompleta(donacion, catalogoAlimentos)));
 }
 
-function normalizarDetalleDonacionApi(detalle) {
+function normalizarDetalleDonacionApi(detalle, catalogoAlimentos = []) {
+    const idAlimento = detalle.idAlimento ?? detalle.id_alimento ?? detalle.food?.idAlimento ?? detalle.alimento?.id_alimento;
+    const alimento = detalle.food ?? detalle.alimento
+        ?? catalogoAlimentos.find(item => Number(item.id_alimento) === Number(idAlimento));
+    const unidad = detalle.unit ?? detalle.unidad ?? alimento?.unidad;
     return {
         ...detalle,
         id_donacion: detalle.idDonacion ?? detalle.id_donacion,
-        id_alimento: detalle.idAlimento ?? detalle.id_alimento,
-        nombre_alimento: detalle.nombreAlimento ?? detalle.nombre_alimento ?? detalle.foodName ?? '',
+        id_alimento: idAlimento,
+        nombre_alimento: detalle.nombreAlimento ?? detalle.nombre_alimento ?? detalle.foodName
+            ?? alimento?.nombreAlimento ?? alimento?.nombre_alimento ?? alimento?.nombre ?? '',
         cantidad: detalle.cantidad ?? detalle.quantity ?? 0,
         fecha_caducidad: detalle.fechaCaducidad ?? detalle.fecha_caducidad ?? null,
         fecha_consumo_preferente: detalle.fechaConsumoPref ?? detalle.fechaConsumoPreferente
             ?? detalle.fecha_consumo_preferente ?? null,
-        unidad_medida: detalle.unidadMedida ?? detalle.unidad_medida ?? '',
-        abreviatura: detalle.abreviatura ?? detalle.unitAbbreviation ?? detalle.unidadMedida ?? '',
+        unidad_medida: detalle.unidadMedida ?? detalle.unidad_medida
+            ?? unidad?.nombreUnidad ?? unidad?.nombre_unidad ?? alimento?.unidad_medida ?? '',
+        abreviatura: detalle.abreviatura ?? detalle.unitAbbreviation
+            ?? unidad?.abreviatura ?? unidad?.simbolo ?? alimento?.unidad_abreviatura ?? alimento?.unidad_medida ?? '',
     };
 }
 
-function normalizarDonacionApi(donacion, detalles = []) {
+function normalizarDonacionApi(donacion, detalles = [], catalogoAlimentos = []) {
     const comercioApi = donacion.comercio ?? donacion.commerce ?? {
         idComercio: donacion.idComercio ?? donacion.id_comercio,
         nombreComercial: donacion.nombreComercial ?? donacion.nombre_comercial,
@@ -600,18 +637,18 @@ function normalizarDonacionApi(donacion, detalles = []) {
             nombre_comercial: comercioApi.nombreComercial ?? comercioApi.nombre_comercial ?? '',
             tipo_comercio: comercioApi.tipoComercio ?? comercioApi.tipo_comercio ?? '',
         },
-        detalles: detalles.map(normalizarDetalleDonacionApi),
+        detalles: detalles.map(detalle => normalizarDetalleDonacionApi(detalle, catalogoAlimentos)),
     };
 }
 
-async function cargarDonacionCompleta(donacion) {
+    async function cargarDonacionCompleta(donacion, catalogoAlimentos) {
     const id = donacion.idDonacion ?? donacion.id_donacion ?? donacion.id;
     let detalles = donacion.detalles ?? donacion.details ?? [];
     if (!Array.isArray(detalles) || detalles.length === 0) {
         const respuesta = await api.get(`/api/donations/${encodeURIComponent(id)}/details`);
         detalles = obtenerLista(respuesta, ['details', 'detalles', 'foods']) ?? [];
     }
-    return normalizarDonacionApi(donacion, detalles);
+    return normalizarDonacionApi(donacion, detalles, catalogoAlimentos);
 }
 
 function normalizarUnidad(texto) {
@@ -673,17 +710,23 @@ function resolverDonacion(donacion) {
 }
 
 export async function obtenerDonacionesDisponibles() {
-    const respuesta = await api.get('/api/donations?estado=disponible');
+    const [respuesta, catalogoAlimentos] = await Promise.all([
+        api.get('/api/donations?estado=disponible'),
+        obtenerAlimentos(),
+    ]);
     const lista = obtenerLista(respuesta, ['donations', 'donaciones']);
     if (!lista) throw new Error('El servidor devolvió una lista de donaciones inválida.');
-    return Promise.all(lista.map(cargarDonacionCompleta));
+    return Promise.all(lista.map(donacion => cargarDonacionCompleta(donacion, catalogoAlimentos)));
 }
 
 export async function obtenerDonacion(id_donacion) {
     try {
-        const respuesta = await api.get(`/api/donations/${encodeURIComponent(id_donacion)}`);
+        const [respuesta, catalogoAlimentos] = await Promise.all([
+            api.get(`/api/donations/${encodeURIComponent(id_donacion)}`),
+            obtenerAlimentos(),
+        ]);
         const donacion = respuesta?.donation ?? respuesta?.donacion ?? respuesta?.data ?? respuesta;
-        return cargarDonacionCompleta(donacion);
+        return cargarDonacionCompleta(donacion, catalogoAlimentos);
     } catch (error) {
         if (error instanceof ApiError && error.status === 404) return null;
         throw error;
@@ -765,7 +808,10 @@ export async function crearDonacion(datos) {
     });
     const creada = respuesta?.donation ?? respuesta?.donacion ?? respuesta?.data ?? respuesta;
     const id = creada?.idDonacion ?? creada?.id_donacion ?? creada?.id;
-    return id ? cargarDonacionCompleta(creada) : normalizarDonacionApi(creada, detallesValidados);
+    const catalogoAlimentos = await obtenerAlimentos();
+    return id
+        ? cargarDonacionCompleta(creada, catalogoAlimentos)
+        : normalizarDonacionApi(creada, detallesValidados, catalogoAlimentos);
 }
 
 export async function crearAlimento(datos) {

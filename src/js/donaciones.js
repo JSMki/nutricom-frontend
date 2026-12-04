@@ -52,6 +52,16 @@ function textoEstado(estado) {
     return estado.charAt(0).toLocaleUpperCase('es-MX') + estado.slice(1);
 }
 
+function cantidadesPorUnidad(donacion) {
+    const cantidades = new Map();
+    for (const detalle of donacion.detalles ?? []) {
+        const unidad = detalle.abreviatura || detalle.unidad_medida || 'unidad';
+        cantidades.set(unidad, (cantidades.get(unidad) ?? 0) + Number(detalle.cantidad || 0));
+    }
+    return [...cantidades].map(([unidad, cantidad]) => `${formatoNumero.format(cantidad)} ${unidad}`).join(' · ')
+        || 'Unidad no informada';
+}
+
 function crearCelda(texto, clase) {
     const celda = document.createElement('td');
     celda.textContent = texto;
@@ -94,7 +104,7 @@ function crearFilaDonacion(donacion) {
         crearCelda(formatearFecha(donacion.fecha_donacion)),
         crearCelda(donacion.nombre_comercial),
         crearCelda(donacion.nombre_organizacion ?? 'Sin asignar — pendiente de reclamo'),
-        crearCelda(formatoNumero.format(donacion.cantidad_total)),
+        crearCelda(cantidadesPorUnidad(donacion)),
         celdaEstado,
         celdaAccion,
     );
@@ -288,7 +298,7 @@ function abrirDetalle(donacion) {
         crearCampoDetalle('Organización receptora', donacion.nombre_organizacion ?? 'Sin asignar — pendiente de reclamo'),
         crearCampoDetalle('Fecha', formatearFecha(donacion.fecha_donacion)),
         crearCampoDetalle('Estado', textoEstado(donacion.estado)),
-        crearCampoDetalle('Cantidad total', formatoNumero.format(donacion.cantidad_total)),
+        crearCampoDetalle('Cantidades por unidad', cantidadesPorUnidad(donacion)),
         crearCampoDetalle('Observaciones', donacion.observaciones || 'Sin observaciones'),
     );
 

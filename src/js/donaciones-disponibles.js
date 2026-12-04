@@ -1,4 +1,4 @@
-import './main.js';
+import { usuarioAutenticado } from './main.js';
 import { obtenerDonacionesDisponibles } from './datos.js';
 
 const lista = document.getElementById('donations-grid');
@@ -46,6 +46,16 @@ function formatearFecha(fecha) {
 
 function obtenerFolio(donacion) {
     return `DON-${String(donacion.id_donacion).padStart(4, '0')}`;
+}
+
+function cantidadesPorUnidad(donacion) {
+    const cantidades = new Map();
+    for (const detalle of donacion.detalles ?? []) {
+        const unidad = detalle.abreviatura || detalle.unidad_medida || 'unidad';
+        cantidades.set(unidad, (cantidades.get(unidad) ?? 0) + Number(detalle.cantidad || 0));
+    }
+    return [...cantidades].map(([unidad, cantidad]) => `${formatoNumero.format(cantidad)} ${unidad}`).join(' · ')
+        || 'Unidad no informada';
 }
 
 function vencePronto(detalle) {
@@ -97,7 +107,7 @@ function crearTarjeta(donacion) {
     const total = crearElemento('div', 'donation-card__summary-item');
     total.append(
         crearElemento('span', '', 'Total registrado'),
-        crearElemento('strong', '', formatoNumero.format(Number(donacion.cantidad_total) || 0)),
+        crearElemento('strong', '', cantidadesPorUnidad(donacion)),
     );
     const cantidadAlimentos = crearElemento('div', 'donation-card__summary-item');
     cantidadAlimentos.append(
@@ -120,8 +130,15 @@ function crearTarjeta(donacion) {
 
     const boton = crearElemento('button', 'donation-card__claim', 'Reclamar donación');
     boton.type = 'button';
+    const organizacionActiva = usuarioAutenticado?.estadoOrganizacion === 'activo';
+    boton.disabled = !organizacionActiva;
+    if (!organizacionActiva) {
+        boton.textContent = 'Requiere validación';
+        boton.title = 'La organización debe estar activa para reclamar donaciones.';
+    }
     boton.addEventListener('click', evento => {
         evento.stopPropagation();
+        if (!organizacionActiva) return;
         window.location.href = `./reclamar-donacion.html?id=${encodeURIComponent(donacion.id_donacion)}`;
     });
 
@@ -150,7 +167,7 @@ function renderizar() {
     });
 
     filtradas.sort((a, b) => orden.value === 'quantity'
-        ? Number(b.cantidad_total) - Number(a.cantidad_total)
+        ? (b.detalles?.length ?? 0) - (a.detalles?.length ?? 0)
         : String(b.fecha_donacion).localeCompare(String(a.fecha_donacion)));
     contador.textContent = `${filtradas.length} ${filtradas.length === 1 ? 'donación' : 'donaciones'}`;
 

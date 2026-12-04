@@ -89,6 +89,7 @@
 }
 
 .home-sidebar__link:hover,
+.home-sidebar__link:focus-visible,
 .home-sidebar__logout:hover {
   background: rgb(255 255 255 / 9%);
   color: #ffffff;
@@ -98,6 +99,11 @@
   background: var(--color-secondary);
   color: #ffffff;
   font-weight: 600;
+}
+
+.home-sidebar__link:focus-visible {
+  outline: 2px solid #efb84d;
+  outline-offset: 2px;
 }
 
 .home-sidebar__icon {

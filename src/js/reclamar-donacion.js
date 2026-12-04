@@ -184,8 +184,10 @@ function renderizarPagina(donacion) {
     const actions = crearElemento('div', 'claim-actions');
     const back = crearElemento('a', 'claim-button claim-button--secondary', 'Cancelar');
     back.href = './donaciones-disponibles.html';
-    const submit = crearElemento('button', 'claim-button claim-button--primary', 'Enviar reclamo');
+    const organizacionActiva = usuarioAutenticado?.estadoOrganizacion === 'activo';
+    const submit = crearElemento('button', 'claim-button claim-button--primary', organizacionActiva ? 'Enviar reclamo' : 'Organización pendiente de validación');
     submit.type = 'submit';
+    submit.disabled = !organizacionActiva;
     submit.appendChild(crearElemento('span', '', '→'));
     actions.append(back, submit);
     resumen.append(estadisticas, nota, actions);
@@ -196,6 +198,10 @@ function renderizarPagina(donacion) {
     form.addEventListener('submit', evento => {
         evento.preventDefault();
         mostrarFeedback('');
+        if (!organizacionActiva) {
+            mostrarFeedback('Tu organización debe estar activa para reclamar donaciones.');
+            return;
+        }
         renderizarConfirmacion(donacion);
         dialogo.showModal();
     });

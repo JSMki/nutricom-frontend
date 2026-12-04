@@ -17,10 +17,22 @@ const resumen = await obtenerResumenDashboard();
 const usuarioActual = usuarioAutenticado;
 const formatoNumero = new Intl.NumberFormat('es-MX');
 
-document.getElementById('kilos-recuperados').textContent = resumen.kilosRecuperados == null ? '—' : formatoNumero.format(resumen.kilosRecuperados);
-document.getElementById('familias-activas').textContent = resumen.familiasBeneficiadas == null ? '—' : formatoNumero.format(resumen.familiasBeneficiadas);
-document.getElementById('donaciones-pendientes').textContent = resumen.donacionesPendientes == null ? '—' : formatoNumero.format(resumen.donacionesPendientes);
-document.getElementById('productos-por-caducar').textContent = resumen.productosPorCaducar == null ? '—' : formatoNumero.format(resumen.productosPorCaducar);
+const metricas = [
+    ['home-stat-kilos', 'kilos-recuperados', resumen.kilosRecuperados],
+    ['home-stat-families', 'familias-activas', resumen.familiasBeneficiadas],
+    ['home-stat-donations', 'donaciones-pendientes', resumen.donacionesPendientes],
+    ['home-stat-expiring', 'productos-por-caducar', resumen.productosPorCaducar],
+];
+for (const [contenedorId, valorId, valor] of metricas) {
+    document.getElementById(contenedorId).hidden = valor === null;
+    if (valor !== null) document.getElementById(valorId).textContent = formatoNumero.format(valor);
+}
+const metricasDisponibles = metricas.some(([, , valor]) => valor !== null);
+const avisoMetricas = document.getElementById('dashboard-metrics-note');
+avisoMetricas.textContent = metricasDisponibles
+    ? 'Los indicadores se calculan con los datos disponibles para tu rol.'
+    : 'No hay indicadores disponibles para este rol.';
+avisoMetricas.hidden = false;
 const ahora = new Date();
 const hora = ahora.getHours();
 const saludo = hora < 12 ? 'Buenos días' : hora < 19 ? 'Buenas tardes' : 'Buenas noches';
@@ -134,6 +146,10 @@ if (usuarioActual.role === 'beneficiario') {
             ? 'La organización está pendiente de validación. Sus funciones estarán disponibles cuando sea activada.'
             : 'Completa el perfil de tu organización para continuar.');
     }
+}
+
+if (window.location.hash === '#organization-profile' && !seccionOrganizacion.hidden) {
+    requestAnimationFrame(() => seccionOrganizacion.scrollIntoView({ behavior: 'smooth', block: 'start' }));
 }
 
 const sidebarToggle = document.getElementById('toggle-sidebar-btn');

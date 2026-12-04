@@ -17,12 +17,12 @@
                 <p class="home-welcome__date" id="dashboard-date">Resumen de tu comunidad</p>
                 <h1 class="home-welcome__title" id="dashboard-greeting">Buenos días</h1>
                 <p>Aquí tienes el resumen del impacto de tu comunidad.</p>
-                <p id="dashboard-metrics-note" role="status">Los indicadores agregados no están disponibles en la API.</p>
+                <p id="dashboard-metrics-note" role="status" hidden></p>
             </div>
         </header>
 
         <section class="home-stats" aria-label="Indicadores de impacto">
-            <article class="home-stat">
+            <article class="home-stat" id="home-stat-kilos">
                 <div class="home-stat__header">
                     <h2>Alimentos recuperados</h2>
                     <span class="home-stat__icon home-stat__icon--green" aria-hidden="true">▣</span>
@@ -33,9 +33,9 @@
                     <span class="home-stat__note">Impacto comunitario</span>
                 </div>
             </article>
-            <article class="home-stat">
+            <article class="home-stat" id="home-stat-families">
                 <div class="home-stat__header">
-                    <h2>Familias beneficiadas</h2>
+                    <h2>Perfiles beneficiarios</h2>
                     <span class="home-stat__icon home-stat__icon--gold" aria-hidden="true">♧</span>
                 </div>
                 <p class="home-stat__value" id="familias-activas">--</p>
@@ -44,9 +44,9 @@
                     <span class="home-stat__note">Apoyo directo</span>
                 </div>
             </article>
-            <article class="home-stat">
+            <article class="home-stat" id="home-stat-donations">
                 <div class="home-stat__header">
-                    <h2>Donaciones pendientes</h2>
+                    <h2>Donaciones disponibles</h2>
                     <span class="home-stat__icon home-stat__icon--orange" aria-hidden="true">♡</span>
                 </div>
                 <p class="home-stat__value" id="donaciones-pendientes">--</p>
@@ -55,7 +55,7 @@
                     <a class="home-stat__note" href="./donaciones.html">Ver donaciones</a>
                 </div>
             </article>
-            <article class="home-stat">
+            <article class="home-stat" id="home-stat-expiring">
                 <div class="home-stat__header">
                     <h2>Por caducar</h2>
                     <span class="home-stat__icon home-stat__icon--red" aria-hidden="true">♨</span>

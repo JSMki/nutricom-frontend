@@ -1,3 +1,4 @@
+import { usuarioAutenticado } from './main.js';
 import {
     atenderSiguienteSolicitud,
     obtenerSolicitudesRecibidas,
@@ -16,6 +17,7 @@ const entregaInfo = document.getElementById('request-delivery-info');
 const entregaCopy = document.getElementById('request-delivery-copy');
 const detalleFeedback = document.getElementById('request-detail-feedback');
 const botonAtenderSiguiente = document.getElementById('requests-serve-next');
+const organizacionActiva = usuarioAutenticado?.estadoOrganizacion === 'activo';
 let solicitudes = [];
 let solicitudActual = null;
 let estadoCarga = 'cargando';
@@ -221,6 +223,10 @@ async function cargarSolicitudes() {
 }
 
 async function atenderSiguiente() {
+    if (!organizacionActiva) {
+        establecerFeedback('Tu organización debe estar activa para atender solicitudes.', true);
+        return;
+    }
     botonAtenderSiguiente.disabled = true;
     botonAtenderSiguiente.textContent = 'Atendiendo...';
     try {
@@ -244,3 +250,7 @@ dialogo.addEventListener('click', evento => {
 });
 
 await cargarSolicitudes();
+if (!organizacionActiva) {
+    botonAtenderSiguiente.disabled = true;
+    establecerFeedback('Puedes consultar las solicitudes. Para atenderlas, tu organización debe estar activa.');
+}
